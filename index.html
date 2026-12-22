@@ -78,6 +78,11 @@ dialog::backdrop{background:rgba(20,32,44,.55)}
 dialog h2{font-size:18px;margin-bottom:8px}dialog p{font-size:15px;line-height:1.4;margin-bottom:14px;white-space:pre-line}
 dialog .bt{margin-top:8px}
 ol{padding-left:20px;font-size:14px;line-height:1.5}
+.fts{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin:6px 0 8px}
+.fts:empty{display:none}
+.fts button{position:relative;aspect-ratio:4/3;border-radius:6px;overflow:hidden;background:#dbe3ec}
+.fts img{width:100%;height:100%;object-fit:cover;display:block}
+.fts i{position:absolute;left:0;right:0;bottom:0;background:rgba(31,112,67,.9);color:#fff;font-size:10px;font-style:normal;font-weight:bold;text-align:center;padding:2px}
 </style>
 </head>
 <body>
@@ -217,6 +222,10 @@ class Medicao{
     if(f.fora>EPS)return {txt:'Parcial '+Math.round(f.fora*100)+'%',c:3};
     return {txt:'Não medido',c:4};
   }
+  feito(id){
+    const l=this.l(id),s=this.st(id),a=s.acum!=null?s.acum:this.executado(id),q=l.k*a,i=x=>Math.abs(x-Math.round(x))<1e-6,f=i(q)&&i(l.k)?x=>String(Math.round(x)):fmtQ;
+    return f(q)+' de '+f(l.k)+' '+(l.ci?this.b.itens[l.ci-1].un:'')+' · '+fmtPct(a);
+  }
   valor(id){const l=this.l(id);if(!l.ci)return 0;const i=this.b.itens[l.ci-1];return l.k*i.preco*i.fator}
   andamento(ids){let v=0,e=0,q=0,qe=0,n=0;for(const i of ids){const x=this.executado(i),w=this.valor(i);v+=w;e+=w*x;q++;qe+=x;if(this.marcas[i])n++}return {pct:v>0?e/v:(q?qe/q:0),tocadas:n}}
   // valor medido com a regra da aba ITENS: corta 2 casas, teto no contrato, saldo exato na conclusão
@@ -246,27 +255,48 @@ class Medicao{
     return o.join('\r\n')+'\r\n';
   }
 }
+const limpo=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-|-$/g,'');
+function nomeFoto(med,f,existentes){
+  let fr='';for(const p of limpo(f.frente).split('-')){if((fr+'-'+p).length>31&&fr)break;fr+=(fr?'-':'')+p}
+  const z=x=>String(x).padStart(2,'0'),b='MED'+z(med)+'_'+fr+'_'+limpo(f.cod)+'_L'+f.row+'_',tem=new Set(existentes);let n=1;
+  while(tem.has(b+z(n)+'.jpg'))n++;
+  return b+z(n)+'.jpg';
+}
+// até 9 fotos e 40 MB por envio (cabe mais o arquivo de legendas)
+function lotes(fs,max=9,bytes=4e7){const o=[];let a=[],t=0;for(const f of fs){if(a.length&&(a.length>=max||t+f.tam>bytes)){o.push(a);a=[];t=0}a.push(f);t+=f.tam}if(a.length)o.push(a);return o}
+const dataBr=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4)+' '+s.slice(11,16):'';
+function legendas(med,fs){
+  const q=x=>'"'+String(x).replace(/"/g,'""')+'"';
+  return '\ufeffFOTO;MEDICAO;FRENTE;CODIGO;SERVICO;LINHA_MEM_CALC;MEMORIA;LEGENDA;DATA\r\n'+fs.map(f=>[q(f.nome),med,q(f.frente),q(f.cod),q(f.serv),f.row,q(f.desc),q(f.legenda),q(dataBr(f.quando))].join(';')).join('\r\n')+'\r\n';
+}
+const legendaPadrao=(fr,d)=>limpo(d).startsWith(limpo(fr))?d.replace(' - ',' – '):fr+' – '+d;
 const agora=()=>{const d=new Date(),z=x=>String(x).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'T'+z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds())};
-return {lerBase,aproveitar,Medicao,num,fmtQ,fmtPct,agora};
+return {lerBase,aproveitar,Medicao,num,fmtQ,fmtPct,agora,nomeFoto,lotes,legendas,legendaPadrao,dataBr};
 })();
 </script>
 <script>
-const VERSAO='1.0';
-const $=s=>document.querySelector(s),{fmtQ,fmtPct,num}=Nucleo;
+const VERSAO='1.1';
+const $=s=>document.querySelector(s),{fmtQ,fmtPct,num,dataBr:dt}=Nucleo;
 const h=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* ---------- guardar no aparelho ---------- */
 let bd;
-const abrirBd=()=>new Promise((ok,er)=>{const r=indexedDB.open('medicao',1);r.onupgradeneeded=()=>{r.result.createObjectStore('bases');r.result.createObjectStore('marcas')};r.onsuccess=()=>ok(r.result);r.onerror=()=>er(r.error)});
-const tx=(modo,f)=>new Promise((ok,er)=>{const t=bd.transaction(['bases','marcas'],modo);let v;t.oncomplete=()=>ok(v&&'result'in v?v.result:undefined);t.onerror=t.onabort=()=>er(t.error);v=f(t.objectStore('bases'),t.objectStore('marcas'))});
+const abrirBd=()=>new Promise((ok,er)=>{const r=indexedDB.open('medicao',2);r.onupgradeneeded=()=>{for(const n of ['bases','marcas','fotos','imagens'])if(!r.result.objectStoreNames.contains(n))r.result.createObjectStore(n)};r.onblocked=()=>{$('#tela').innerHTML='<div class="card av">Feche as outras janelas da Medição e abra de novo.</div>'};r.onsuccess=()=>{r.result.onversionchange=()=>{r.result.close();location.reload()};ok(r.result)};r.onerror=()=>er(r.error)});
+const tx=(modo,f)=>new Promise((ok,er)=>{const t=bd.transaction(['bases','marcas','fotos','imagens'],modo);let v;t.oncomplete=()=>ok(v&&'result'in v?v.result:undefined);t.onerror=t.onabort=()=>er(t.error);v=f(t.objectStore('bases'),t.objectStore('marcas'),t.objectStore('fotos'),t.objectStore('imagens'))});
 const faixa=k=>IDBKeyRange.bound(k+'|',k+'|\uffff');
 const chaveMarca=(k,id)=>k+'|'+id;
-let med=null,chave='',falhou=false;
+let med=null,chave='',falhou=false,fotos=[];
 function gravarMarca(id,g){const k=chave;return tx('readwrite',(b,m)=>g?m.put(g,chaveMarca(k,id)):m.delete(chaveMarca(k,id))).catch(()=>{if(!falhou){falhou=true;aviso('Não consegui guardar','O celular recusou guardar a última marcação. Libere espaço e envie as marcações agora, antes de fechar a página.')}})}
-async function abrirObra(k){
+let abrindo=null;
+function abrirObra(k){
+  if(abrindo&&abrindo.k===k)return abrindo.p;
+  const p=lerObra(k).finally(()=>{if(abrindo&&abrindo.p===p)abrindo=null});abrindo={k,p};return p;
+}
+async function lerObra(k){
   if(med&&chave===k)return true;
   const txt=await tx('readonly',b=>b.get(k));if(!txt)return false;
-  const ls=await tx('readonly',(b,m)=>m.getAll(faixa(k)));
-  chave=k;med=new Nucleo.Medicao(Nucleo.lerBase(txt.texto),Object.fromEntries(ls.map(g=>[g.id,g])),gravarMarca);filtro='t';busca='';return true;
+  const ls=await tx('readonly',(b,m)=>m.getAll(faixa(k))),fs=await tx('readonly',(b,m,f)=>f.getAll(faixa(k)));
+  if(abrindo&&abrindo.k!==k)return false;
+  chave=k;med=new Nucleo.Medicao(Nucleo.lerBase(txt.texto),Object.fromEntries(ls.map(g=>[g.id,g])),gravarMarca);fotos=fs;filtro='t';busca='';return true;
 }
 /* ---------- avisos ---------- */
 let tt;function toast(s){$('#toast').textContent=s;clearTimeout(tt);tt=setTimeout(()=>$('#toast').textContent='',4500)}
@@ -285,16 +315,18 @@ const volta=(...p)=>'#/'+p.map(encodeURIComponent).join('/');
 let pai='#/';
 function topo(t,s,v){pai=v;$('#topo').innerHTML=(v?'<button class="v" data-a="volta" aria-label="Voltar">‹</button>':'')+'<div class="t"><h1>'+h(t)+'</h1><p>'+h(s)+'</p></div><span class="off n">PREPARANDO</span>';verPronto()}
 const pe=x=>$('#pe').innerHTML=x?'<div>'+x+'</div>':'';
-const dt=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4)+' '+s.slice(11,16):'';
 const dims=(d)=>d.map((x,k)=>x==null?null:k===3&&Number.isInteger(x)?String(x):fmtQ(x)).filter(x=>x!=null).join(' x ');
 const barra=(p,c='',meta=0)=>'<div class="bar '+c+'"><i style="width:'+Math.max(0,Math.min(100,p*100)).toFixed(2)+'%"></i>'+(meta?'<u style="left:'+Math.min(99,meta*100)+'%"></u>':'')+'</div>';
+let vez=0;
 async function telaObras(){
-  topo('Medição de obra','Versão '+VERSAO,'');
+  const v=vez;
   const ks=await tx('readonly',b=>b.getAllKeys()),bs=await tx('readonly',b=>b.getAll());
-  const ms=await tx('readonly',(b,m)=>m.getAll()),mk=await tx('readonly',(b,m)=>m.getAllKeys());
+  const ms=await tx('readonly',(b,m)=>m.getAll()),mk=await tx('readonly',(b,m)=>m.getAllKeys()),fs=await tx('readonly',(b,m,f)=>f.getAll());
+  if(v!==vez)return;
+  topo('Medição de obra','Versão '+VERSAO,'');
   let x='';
-  bs.forEach((b,i)=>{const pre=ks[i]+'|';let n=0;mk.forEach((k,j)=>{if(k.startsWith(pre)&&ms[j].pend)n++});
-    x+='<div class="card"><button style="width:100%" data-a="obra" data-k="'+h(ks[i])+'"><div class="nm">'+h(b.escola||'Obra '+b.codesc)+'</div><div class="sm">'+h(b.codesc)+' · '+b.med+'ª medição<br>base de '+dt(b.geradoEm)+'</div>'+(n?'<span class="se s3">'+n+' não enviada'+(n>1?'s':'')+'</span>':'')+'</button><div style="text-align:right"><button class="sm vm" style="padding:8px" data-a="apagar" data-k="'+h(ks[i])+'" data-n="'+n+'">Tirar do celular</button></div></div>'});
+  bs.forEach((b,i)=>{const pre=ks[i]+'|';let n=0;mk.forEach((k,j)=>{if(k.startsWith(pre)&&ms[j].pend)n++});const nf=fs.filter(f=>f.obra===ks[i]&&!f.env).length;
+    x+='<div class="card"><button style="width:100%" data-a="obra" data-k="'+h(ks[i])+'"><div class="nm">'+h(b.escola||'Obra '+b.codesc)+'</div><div class="sm">'+h(b.codesc)+' · '+b.med+'ª medição<br>base de '+dt(b.geradoEm)+'</div>'+(n?'<span class="se s3">'+n+' não enviada'+(n>1?'s':'')+'</span> ':'')+(nf?'<span class="se s3">'+nf+' foto'+(nf>1?'s':'')+' a enviar</span>':'')+'</button><div style="text-align:right"><button class="sm vm" style="padding:8px" data-a="apagar" data-k="'+h(ks[i])+'" data-n="'+n+'" data-nf="'+nf+'">Tirar do celular</button></div></div>'});
   if(!bs.length)x='<div class="card br"><div class="nm" style="margin-bottom:8px">Nenhuma obra carregada</div><ol><li>No controle da obra (Excel), clique em LEVAR PARA O CELULAR.</li><li>Salve o arquivo BASE no Drive.</li><li>Aqui, toque em Carregar base e escolha esse arquivo.</li></ol></div>';
   $('#tela').innerHTML=x;pe('<button class="bt" data-a="carregar">Carregar base</button>');
 }
@@ -303,7 +335,7 @@ function cartaoContrato(){
   return '<div class="card"><div class="lb">Contrato medido (prévia)</div><div class="f"><div class="gr">'+fmtPct(c.pct)+'</div><div class="sm">'+(m>0?(c.pct>=m-1e-6?'meta de '+fmtPct(m)+' atingida':'meta '+fmtPct(m)+' · faltam '+fmtPct(m-c.pct)):'nesta medição '+fmtPct(c.nesta))+'</div></div>'+barra(c.pct,'',m)+'</div>';
 }
 function telaObra(){
-  const b=med.b,n=med.naoEnviadas();topo(b.escola||'Obra '+b.codesc,b.codesc+' · '+b.med+'ª medição · base de '+dt(b.geradoEm).slice(0,10),volta());
+  const b=med.b,n=med.naoEnviadas()+fotos.filter(f=>!f.env).length;topo(b.escola||'Obra '+b.codesc,b.codesc+' · '+b.med+'ª medição · base de '+dt(b.geradoEm).slice(0,10),volta());
   $('#tela').innerHTML=cartaoContrato()+'<input class="in" id="busca" type="search" placeholder="Buscar código, serviço ou ambiente" aria-label="Buscar" value="'+h(busca)+'"><div id="lista"></div>';
   listaObra();pe('<button class="bt" data-a="enviar">Enviar para a planilha'+(n?' ('+n+')':'')+'</button>');
 }
@@ -328,9 +360,10 @@ function telaFrente(fi){
 }
 let faixaAtual=null;
 function linha(id,extra){
-  const l=med.l(id),s=med.st(id),f=med.fx(id),x=med.situacao(id),on=s.mk||med.medido(id),un=l.ci?med.b.itens[l.ci-1].un:'';
-  return '<div class="card lin '+(on?'on ':'')+(f.trava||s.supr?'tr':'')+'"><button class="cx" data-a="caixa" data-id="'+id+'" role="checkbox" aria-checked="'+on+'" aria-label="Executado conforme projeto: '+h(l.desc)+'">'+CK+'</button><button class="tx" data-a="linha" data-id="'+id+'"><span><span class="nm">'+h(l.desc)+'</span><span class="sm" style="display:block">'+(extra?h(extra)+'<br>':'')+h(dims(l.dimC))+' = '+fmtQ(l.k)+' '+h(un)+(s.obs?' · com observação':'')+'</span><span class="se s'+x.c+'">'+h(x.txt)+'</span></span><span aria-hidden="true">›</span></button></div>';
+  const l=med.l(id),s=med.st(id),f=med.fx(id),x=med.situacao(id),on=s.mk||med.medido(id),un=l.ci?med.b.itens[l.ci-1].un:'',nf=fotosDe(id).length;
+  return '<div class="card lin '+(on?'on ':'')+(f.trava||s.supr?'tr':'')+'"><button class="cx" data-a="caixa" data-id="'+id+'" role="checkbox" aria-checked="'+on+'" aria-label="Executado conforme projeto: '+h(l.desc)+'">'+CK+'</button><button class="tx" data-a="linha" data-id="'+id+'"><span><span class="nm">'+h(l.desc)+'</span><span class="sm" style="display:block">'+(extra?h(extra)+'<br>':'')+h(dims(l.dimC))+' = '+fmtQ(l.k)+' '+h(un)+(s.obs?' · com observação':'')+(nf?' · '+nf+' foto'+(nf>1?'s':''):'')+'</span><span class="se s'+x.c+'">'+h(x.txt)+'</span></span><span aria-hidden="true">›</span></button></div>';
 }
+const fotosDe=id=>fotos.filter(f=>f.id===id);
 const passa=id=>{const s=med.st(id);return filtro==='t'||(filtro==='n'&&!med.fx(id).trava&&!s.supr&&!s.mk)||(filtro==='d'&&s.mk)||(filtro==='s'&&s.supr)};
 function telaServ(fi,si){
   const f=med.b.frentes[fi],s=f.serv[si];topo(f.nome,s.cod+' · '+s.desc,volta('o',chave,'f',fi));faixaAtual={ids:s.ids,nome:'o serviço todo',ref:'serviço'};
@@ -354,12 +387,12 @@ function telaLinha(id){
   const nomes=['DIM 1','DIM 2','DIM 3','QTD'],a=s.acum!=null?s.acum:med.executado(id);
   $('#tela').innerHTML='<div class="sm" style="margin:0 0 10px">'+h(med.b.frentes[fi].nome)+'<br>'+h(med.b.frentes[fi].serv[si].desc)+'</div><div class="lb">Contratado</div><div style="font-size:17px;margin:4px 0 14px">'+h(dims(l.dimC))+' = <b>'+fmtQ(l.k)+' '+h(un)+'</b></div>'+
    '<div class="lb">Executado (toque para corrigir)</div><div class="ds" id="ds">'+l.dimC.map((c,k)=>c==null?'':'<label><small>'+nomes[k]+'</small><input inputmode="decimal" autocomplete="off" data-d="'+k+'" aria-label="'+nomes[k]+' executada" '+dis+'></label>').join('')+'</div>'+
-   '<div class="lb">Ou em parte (% pronto até hoje)</div><div class="ds" id="ps">'+[25,50,75,100].map(p=>'<button data-a="pct" data-p="'+p+'" '+dis+'>'+p+'</button>').join('')+'<label style="flex:1.6"><small>%</small><input inputmode="decimal" autocomplete="off" id="pc" aria-label="Percentual pronto até hoje" '+dis+'></label></div>'+
+   '<div class="card res" id="res"></div><div class="lb">Ou em parte (% pronto até hoje)</div><div class="ds" id="ps">'+[25,50,75,100].map(p=>'<button data-a="pct" data-p="'+p+'" '+dis+'>'+p+'</button>').join('')+'<label style="flex:1.6"><small>%</small><input inputmode="decimal" autocomplete="off" id="pc" aria-label="Percentual pronto até hoje" '+dis+'></label></div>'+
    '<button class="card f av '+(s.concl?'on':'')+'" id="cc" data-a="concl" role="checkbox" aria-checked="'+s.concl+'" '+(s.supr||fx.trava?'disabled':'')+' style="justify-content:flex-start">'+CK+'<span><span class="nm">Item concluído</span><span class="sm" style="display:block">Não terá mais execução. Se faltou, a sobra vai para supressões.</span></span></button>'+
-   '<div class="card res" id="res"></div><div class="lb">Observação</div><textarea class="in" id="obs" rows="3">'+h(s.obs)+'</textarea>'+
+   '<div class="lb">Fotos</div><div id="fts"></div><input type="file" id="cam" accept="image/*" capture="environment" hidden><input type="file" id="gal" accept="image/*" multiple hidden><div class="lb">Observação</div><textarea class="in" id="obs" rows="3">'+h(s.obs)+'</textarea>'+
    '<div class="row"><button class="bt bs vm" data-a="supr" '+(s.supr||med.podeSupr(id)?'':'disabled')+'>'+(s.supr?'Tirar SUPR':'SUPR')+'</button><button class="bt bs" data-a="limpar" '+(fx.trava||s.supr?'disabled':'')+'>Limpar</button></div>'+
    (!s.supr&&!fx.trava&&!med.podeSupr(id)?'<div class="sm">Linha com medição não pode ser SUPR. Use Item concluído.</div>':'');
-  preencherLinha(id);
+  preencherLinha(id);desenharFotos(id);
   const ids=med.b.frentes[fi].serv[si].ids,p=ids.indexOf(id);
   pe('<button class="bt bs" data-a="linha" data-t="1" data-id="'+(ids[p-1]||'')+'" '+(p?'':'disabled')+'>‹ Anterior</button><button class="bt" data-a="linha" data-t="1" data-id="'+(ids[p+1]||'')+'" '+(p<ids.length-1?'':'disabled')+'>Próxima linha ›</button>');
 }
@@ -371,7 +404,73 @@ function preencherLinha(id,menos){
   if(menos!=='p')pc.value=a>1e-6?(a*100).toLocaleString('pt-BR',{maximumFractionDigits:2,useGrouping:false}):'';
   document.querySelectorAll('#ps button').forEach(b=>b.className=Math.abs(a*100-b.dataset.p)<1e-6?'m':'');
   const cc=$('#cc');cc.classList.toggle('on',s.concl);cc.setAttribute('aria-checked',s.concl);
-  $('#res').innerHTML='<span class="se s'+med.situacao(id).c+'" style="margin:0 0 6px">'+h(med.situacao(id).txt)+'</span><br>'+h(resumoLinha(id));
+  $('#res').innerHTML='<span class="se s'+med.situacao(id).c+'" style="margin:0 0 6px;float:right">'+h(med.situacao(id).txt)+'</span><b style="font-size:17px">'+h(med.feito(id))+'</b><br style="clear:both">'+h(resumoLinha(id));
+}
+/* ---------- fotos ---------- */
+let urls=[];
+const imagem=f=>tx('readonly',(b,m,x,g)=>g.get(f.ch));
+async function desenharFotos(id){
+  const fs=fotosDe(id),ims=await Promise.all(fs.map(imagem)),d=$('#fts');if(!d||+rota()[3]!==id)return;
+  urls.forEach(URL.revokeObjectURL);urls=ims.map(i=>i?URL.createObjectURL(i):'');
+  d.innerHTML='<div class="fts">'+fs.map((f,i)=>'<button data-a="foto" data-ch="'+h(f.ch)+'" aria-label="Abrir foto '+(i+1)+': '+h(f.legenda)+'"><img src="'+urls[i]+'" alt="">'+(f.env?'<i>enviada</i>':'')+'</button>').join('')+'</div><div class="row"><button class="bt bs" data-a="camera">Tirar foto</button><button class="bt bs" data-a="galeria">Da galeria</button></div>';
+}
+// lado maior de 1600 px, já girada
+async function reduzir(arq){
+  let im;
+  try{im=await createImageBitmap(arq,{imageOrientation:'from-image'})}
+  catch(e){const u=URL.createObjectURL(arq);im=new Image();im.src=u;try{await im.decode()}finally{URL.revokeObjectURL(u)}}
+  const e=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*e);c.height=Math.round(im.height*e);
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);if(im.close)im.close();
+  const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.85));c.width=c.height=0;if(!b)throw new Error('imagem');return b;
+}
+async function juntarFotos(id,arqs){
+  const k=chave,l=med.l(id),[fi,si]=achar(id),fr=med.b.frentes[fi],n=med.b.med;let ok=0,ruim=0,cheio=false;
+  toast('Guardando '+(arqs.length>1?arqs.length+' fotos':'a foto')+'...');
+  for(const a of arqs){
+    let b;try{b=await reduzir(a)}catch(e){ruim++;continue}
+    const f={id,obra:k,frente:fr.nome,cod:l.cod,serv:fr.serv[si].desc,row:l.row,desc:l.desc,legenda:Nucleo.legendaPadrao(fr.nome,l.desc),quando:local(a.lastModified),tam:b.size,env:false};
+    f.nome=Nucleo.nomeFoto(n,f,fotos.map(x=>x.nome));f.ch=k+'|'+String(id).padStart(6,'0')+'|'+f.nome;
+    try{await tx('readwrite',(x,m,g,i)=>{i.put(b,f.ch);return g.put(f,f.ch)});if(chave===k)fotos.push(f);ok++}catch(e){cheio=true;break}
+  }
+  if(cheio)aviso('Não consegui guardar','O celular não tem espaço para mais fotos. '+ok+' foto(s) guardada(s). Envie as fotos ao Drive e libere espaço.');
+  else toast(ruim?ok+' foto(s) guardada(s). '+ruim+' arquivo(s) não são fotos que o celular consiga abrir.':ok+' foto(s) guardada(s).');
+  if(rota()[2]==='l'&&+rota()[3]===id)desenharFotos(id);
+}
+const local=ms=>{const d=new Date(ms||Date.now());return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,19)};
+const gravarFoto=f=>tx('readwrite',(b,m,g)=>g.put(f,f.ch));
+async function verFoto(ch){
+  const f=fotos.find(x=>x.ch===ch),im=await imagem(f),u=URL.createObjectURL(im),d=$('#dlg');
+  d.innerHTML='<img src="'+u+'" alt="Foto ampliada" style="display:block;width:100%;max-height:50vh;object-fit:contain;background:#22303c;border-radius:6px"><div class="sm" style="margin:6px 0 10px">'+h(f.nome)+'<br>'+dt(f.quando)+'</div><label class="lb" for="leg">Legenda do relatório</label><textarea class="in" id="leg" rows="3" style="margin-bottom:0">'+h(f.legenda)+'</textarea><button class="bt" data-i="ok">Guardar</button><button class="bt bs vm" data-i="del">Apagar foto</button>';
+  d.returnValue='';d.onclick=e=>{const b=e.target.closest('[data-i]');if(b)d.close(b.dataset.i)};
+  d.onclose=async()=>{const leg=$('#leg').value.replace(/\s*\n\s*/g,' ').trim(),v=d.returnValue;URL.revokeObjectURL(u);
+    if(v==='del'){if(await confirma('Apagar esta foto?',f.env?'Ela sai do celular. A cópia já enviada continua no Drive.':'Ela ainda NÃO foi enviada e não poderá ser recuperada por aqui.','Apagar foto')){await tx('readwrite',(b,m,g,i)=>{i.delete(ch);return g.delete(ch)});fotos=fotos.filter(x=>x.ch!==ch)}}
+    else if(leg&&leg!==f.legenda){f.legenda=leg;f.legNova=true;await gravarFoto(f)}
+    desenharFotos(f.id)};
+  d.showModal();
+}
+const ordemFotos=()=>{const o=new Map();let n=0;for(const f of med.b.frentes)for(const i of f.ids)o.set(i,n++);return [...fotos].sort((a,b)=>(o.get(a.id)??1e9)-(o.get(b.id)??1e9)||(a.nome<b.nome?-1:1))};
+const carimbo=()=>Nucleo.agora().slice(0,16).replace('T','_').replace(':','');
+const arqLegendas=()=>new File([Nucleo.legendas(med.b.med,ordemFotos())],'LEGENDAS_'+med.b.codesc+'_MED'+String(med.b.med).padStart(2,'0')+'_'+carimbo()+'.csv',{type:'text/csv'});
+let lote=null;
+// o próximo lote fica pronto antes do toque: o celular só deixa compartilhar logo após o toque
+async function prepararLote(){
+  lote=null;const pend=ordemFotos().filter(f=>!f.env),ls=Nucleo.lotes(pend),d=$('#envf');if(!d)return;
+  const leg=fotos.some(f=>f.legNova);
+  const mb=x=>(x.reduce((a,f)=>a+f.tam,0)/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' MB';
+  if(!fotos.length){d.innerHTML='<div class="nm">Fotos</div><div class="sm">Nenhuma foto nesta medição. Abra uma linha e toque em Tirar foto.</div>';return}
+  d.innerHTML='<div class="nm">Fotos</div><div class="sm" style="margin-bottom:10px">'+fotos.length+' foto(s), '+pend.length+' a enviar'+(pend.length?' ('+mb(pend)+')':'')+'. O último envio leva também o arquivo de legendas. Salve tudo na mesma pasta do Drive.</div>'+
+    (ls.length?'<button class="bt" data-a="envfotos" disabled>Preparando...</button>':'')+
+    (!ls.length?'<button class="bt '+(leg?'':'bs')+'" data-a="envleg">'+(leg?'Enviar legendas corrigidas':'Enviar só as legendas')+'</button><button class="bt bs" style="margin-top:8px" data-a="defotos">Enviar todas as fotos de novo</button>':'');
+  if(!ls.length)return;
+  const fs=ls[0],ims=await Promise.all(fs.map(imagem)),ult=ls.length===1;
+  const arqs=ims.map((b,i)=>new File([b],fs[i].nome,{type:'image/jpeg',lastModified:new Date(fs[i].quando).getTime()}));if(ult)arqs.push(arqLegendas());
+  const bt=$('#envf [data-a=envfotos]');if(!bt)return;
+  lote={fs,arqs,ult};bt.disabled=false;bt.textContent='Compartilhar '+fs.length+' foto'+(fs.length>1?'s':'')+(ls.length>1?' (envio 1 de '+ls.length+')':'')+(ult?' e legendas':'');
+}
+async function mandar(arqs){
+  if(!(navigator.canShare&&navigator.canShare({files:arqs}))){for(const a of arqs){baixar(a);await new Promise(o=>setTimeout(o,400))}toast('Arquivos salvos nos downloads. Envie-os para o Drive.');return true}
+  try{await navigator.share({files:arqs});toast('Compartilhado. Confira se chegou ao Drive.');return true}
+  catch(e){if(e.name!=='AbortError')aviso('Não consegui compartilhar','Nada foi perdido: tudo continua no celular. Tente de novo.');return false}
 }
 function telaEnviar(){
   const b=med.b,t=med.tocadas(),n=med.naoEnviadas();topo('Enviar para a planilha',b.med+'ª medição · '+b.codesc,volta('o',chave));
@@ -379,14 +478,15 @@ function telaEnviar(){
   for(const g of t){const s=med.st(g.id);if(s.supr)su++;else if(s.mk&&s.acum==null)ex++;else if(s.acum!=null)pa++;else ou++}
   const r=(x,v)=>'<div class="f" style="margin-top:9px;font-size:15px"><span>'+x+'</span><b>'+v+'</b></div>';
   $('#tela').innerHTML=cartaoContrato()+'<div class="card"><div class="lb">O que foi marcado no celular</div>'+r('Executadas conforme projeto',ex)+r('Em parte ou com outra medida',pa)+r('SUPR',su)+r('Só observação, concluído ou desmarcadas',ou)+r('Total de linhas',t.length)+r('Ainda não enviadas',n)+'</div>'+
-   '<div class="card br"><div class="nm">Arquivo de marcações</div><div class="sm" style="margin-bottom:10px">Vai com todas as linhas marcadas nesta medição, mesmo as já enviadas. Importar de novo não duplica nada.</div><button class="bt" data-a="compartilhar" '+(t.length?'':'disabled')+'>Compartilhar (Drive, e-mail...)</button><button class="bt bs" style="margin-top:8px" data-a="baixar" '+(t.length?'':'disabled')+'>Salvar no celular</button></div>'+
-   '<div class="sm">Nada é apagado do celular ao enviar. Não abra o arquivo no Excel: no controle, use o botão TRAZER DO CELULAR.</div>';
-  pe('');
+   '<div class="card br"><div class="nm">Marcações</div><div class="sm" style="margin-bottom:10px">Vai com todas as linhas marcadas nesta medição, mesmo as já enviadas. Importar de novo não duplica nada.</div><button class="bt" data-a="compartilhar" '+(t.length?'':'disabled')+'>Compartilhar (Drive, e-mail...)</button><button class="bt bs" style="margin-top:8px" data-a="baixar" '+(t.length?'':'disabled')+'>Salvar no celular</button></div><div class="card br" id="envf"></div>'+
+   '<div class="sm">Nada é apagado do celular ao enviar. Não abra o arquivo de marcações no Excel: no controle, use o botão TRAZER DO CELULAR.</div>';
+  pe('');prepararLote();
 }
 async function desenhar(){
-  const r=rota();
+  const r=rota(),v=++vez;
   if(r[0]!=='o')return telaObras();
-  if(!await abrirObra(r[1])){location.replace('#/');return}
+  const ok=await abrirObra(r[1]);if(v!==vez)return;
+  if(!ok){location.replace('#/');return}
   if(r[2]==='f'&&med.b.frentes[+r[3]])telaFrente(+r[3]);
   else if(r[2]==='s'&&med.b.frentes[+r[3]]?.serv[+r[4]])telaServ(+r[3],+r[4]);
   else if(r[2]==='l'&&med.l(+r[3]))telaLinha(+r[3]);
@@ -402,7 +502,7 @@ async function carregar(arq){
   const k=b.codesc+'_'+b.med,antes=await tx('readonly',(x,m)=>m.getAll(faixa(k)));let fica=[];
   if(antes.length){
     const r=Nucleo.aproveitar(b,Object.fromEntries(antes.map(g=>[g.id,g]))),n=antes.filter(g=>g.pend).length,q=Object.keys(r.marcas).length;
-    const v=await escolha('Esta medição já está no celular','Há '+antes.length+' linha(s) marcada(s), '+n+' ainda não enviada(s).'+(r.perdidas?'\n'+r.perdidas+' linha(s) mudaram na planilha e perdem a marcação do celular.':''),[{t:'Manter as '+q+' marcações',v:'m',c:' '},{t:'Começar do zero com a base nova',v:'z'},{t:'Cancelar',v:null}]);
+    const v=await escolha('Esta medição já está no celular','Há '+antes.length+' linha(s) marcada(s), '+n+' ainda não enviada(s).'+(r.perdidas?'\n'+r.perdidas+' linha(s) mudaram na planilha e perdem a marcação do celular.':''),[{t:'Manter as '+q+' marcações',v:'m',c:' '},{t:'Começar do zero (as fotos ficam)',v:'z'},{t:'Cancelar',v:null}]);
     if(!v)return;
     if(v==='m')fica=Object.values(r.marcas);
     else if(n&&!await confirma('Apagar marcações?',n+' marcação(ões) ainda não enviada(s) serão apagadas deste celular.','Apagar e começar do zero'))return;
@@ -414,12 +514,19 @@ async function carregar(arq){
 }
 function arquivo(){const q=Nucleo.agora(),n='MEDICAO_'+med.b.codesc+'_MED'+String(med.b.med).padStart(2,'0')+'_'+q.slice(0,16).replace('T','_').replace(':','')+'.csv';return new File([med.exportar(q)],n,{type:'text/csv'})}
 function baixar(f){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+async function legOk(){for(const f of fotos)if(f.legNova){f.legNova=false;await gravarFoto(f)}}
 async function enviado(){med.marcarEnviadas();telaEnviar()}
 const A={
+  camera(){$('#cam').value='';$('#cam').click()},
+  galeria(){$('#gal').value='';$('#gal').click()},
+  foto(d){verFoto(d.ch)},
+  async envfotos(){const l=lote;if(!l)return;if(await mandar(l.arqs)){for(const f of l.fs){f.env=true;await gravarFoto(f)}if(l.ult)await legOk();}prepararLote()},
+  async envleg(){if(await mandar([arqLegendas()]))await legOk();prepararLote()},
+  async defotos(){for(const f of fotos){f.env=false;await gravarFoto(f)}prepararLote()},
   volta(){location.hash=pai},
   carregar(){$('#arq').value='';$('#arq').click()},
   obra(d){ir('o',d.k)},
-  async apagar(d){if(await confirma('Tirar do celular?',(+d.n?d.n+' marcação(ões) ainda NÃO enviada(s) serão perdidas.\n':'')+'A obra sai só deste celular. A planilha não muda.','Tirar do celular')){await tx('readwrite',(b,m)=>{m.delete(faixa(d.k));return b.delete(d.k)});if(chave===d.k)med=null;telaObras()}},
+  async apagar(d){if(await confirma('Tirar do celular?',(+d.n?d.n+' marcação(ões) ainda NÃO enviada(s) serão perdidas.\n':'')+(+d.nf?d.nf+' foto(s) ainda NÃO enviada(s) serão perdidas.\n':'')+'A obra sai só deste celular. A planilha não muda.','Tirar do celular')){await tx('readwrite',(b,m,f,g)=>{for(const x of [m,f,g])x.delete(faixa(d.k));return b.delete(d.k)});if(chave===d.k)med=null;telaObras()}},
   enviar(){ir('o',chave,'enviar')},
   frente(d){ir('o',chave,'f',d.i)},
   serv(d){filtro='t';const u=volta('o',chave,'s',d.f,d.i);d.t?location.replace(u):location.hash=u},
@@ -449,20 +556,21 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='busca'){busca=t.value;return listaObra()}
-  if(t.id==='arq'||rota()[2]!=='l')return;
+  if(t.type==='file'||t.id==='leg'||rota()[2]!=='l')return;
   const id=+rota()[3];
   if(t.id==='obs')med.observar(id,t.value);
   else if(t.id==='pc'){const v=num(t.value);if(t.value.trim()&&v==null)return toast('Digite o percentual pronto até hoje (ex.: 75).');const a=med.percentual(id,v==null?null:v/100);if(a)toast(a);preencherLinha(id,'p')}
   else if(t.dataset.d){const d=[null,null,null,null];document.querySelectorAll('#ds input').forEach(i=>d[+i.dataset.d]=num(i.value));const a=med.dimensoes(id,d);if(a)toast(a);else $('#toast').textContent='';preencherLinha(id,'d')}
 });
 document.addEventListener('focusin',e=>{if(e.target.matches('.ds input'))setTimeout(()=>e.target.select(),0)});
+document.addEventListener('change',e=>{if((e.target.id==='cam'||e.target.id==='gal')&&e.target.files.length)juntarFotos(+rota()[3],[...e.target.files])});
 $('#arq').addEventListener('change',e=>{if(e.target.files[0])carregar(e.target.files[0])});
 addEventListener('hashchange',navegar);
 if('scrollRestoration'in history)history.scrollRestoration='manual';
 (async()=>{
   try{bd=await abrirBd()}catch(e){$('#tela').innerHTML='<div class="card av">Este navegador não deixa guardar as marcações (modo anônimo?). Abra no Chrome ou Safari em modo normal.</div>';return}
   await navegar();
-  if('serviceWorker'in navigator){navigator.serviceWorker.addEventListener('controllerchange',verPronto);try{await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;setTimeout(verPronto,800)}catch(e){}}
+  if('serviceWorker'in navigator){const tinha=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>tinha?location.reload():verPronto());try{await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;setTimeout(verPronto,800)}catch(e){}}
 })();
 </script>
 </body>

@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17456b">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Medição">
+<title>Medição de obra</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone-192.png">
+<link rel="icon" href="icone-192.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:Arial,"Liberation Sans",sans-serif;color:#17456b;background:#fff;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;text-align:left;touch-action:manipulation}
+button:disabled{opacity:.4}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #e08a1e;outline-offset:1px}
+#topo{position:sticky;top:0;z-index:5;background:#17456b;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:10px}
+#topo .v{font-size:30px;line-height:36px;width:36px;height:44px;text-align:center;flex:none}
+#topo .t{flex:1;min-width:0}
+#topo h1{font-size:17px;line-height:1.2;overflow-wrap:anywhere}
+#topo p{font-size:12px;color:#cfe0ee;margin-top:2px}
+.off{flex:none;font-size:11px;font-weight:bold;border-radius:10px;padding:4px 8px;background:#2e8b57}
+.off.n{background:#b05a00}
+main{padding:12px 12px 110px;max-width:640px;margin:0 auto}
+#pe{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #c8d2de;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+#pe:empty{display:none}
+#pe>div{display:flex;gap:8px;max-width:616px;margin:0 auto}
+.card{display:block;width:100%;background:#f2f5f9;border:1px solid #c8d2de;border-radius:8px;padding:11px;margin-bottom:9px}
+.br{background:#fff}
+.f{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.lb{font-size:11px;font-weight:bold;color:#5c6875;text-transform:uppercase;letter-spacing:.02em}
+.nm{font-size:15px;font-weight:bold;line-height:1.25;overflow-wrap:anywhere}
+.sm{font-size:13px;color:#5c6875;margin-top:3px;line-height:1.35;overflow-wrap:anywhere}
+.gr{font-size:26px;font-weight:bold}
+.pc{font-size:18px;font-weight:bold;flex:none}
+.bar{height:10px;background:#dbe3ec;border-radius:5px;position:relative;margin:8px 0 2px}
+.bar i{display:block;height:100%;background:#2e8b57;border-radius:5px}
+.bar u{position:absolute;top:-4px;height:18px;width:3px;background:#b05a00}
+.bar.p{height:6px;margin-bottom:0}
+.bt{display:block;width:100%;background:#17456b;color:#fff;font-weight:bold;font-size:15px;text-align:center;border:1px solid #17456b;border-radius:8px;padding:13px 6px;min-height:48px;flex:1}
+.bs{background:#fff;color:#17456b;border-color:#9fb1c3}
+.vm{color:#b22222}
+.row{display:flex;gap:8px;margin-bottom:10px}
+.lin{display:flex;align-items:stretch;padding:0;overflow:hidden}
+.lin .cx{flex:none;width:60px;display:flex;align-items:center;justify-content:center}
+.lin .tx{flex:1;min-width:0;padding:11px 10px 11px 0;display:flex;align-items:center;gap:8px}
+.lin .tx>span:first-child{flex:1;min-width:0}
+.lin .tx>span:last-child{font-size:24px;color:#8a9bab}
+.ck{width:34px;height:34px;border:2px solid #17456b;border-radius:6px;background:#fff;display:flex;align-items:center;justify-content:center;color:#fff;flex:none}
+.ck svg{width:22px;height:22px;visibility:hidden}
+.on .ck{background:#17456b}.on .ck svg{visibility:visible}
+.tr .ck{background:#dfe5ea;border-color:#b9c3cd;color:#77848f}
+.se{display:inline-block;font-size:11px;font-weight:bold;border-radius:4px;padding:4px 7px;margin-top:6px;text-transform:uppercase}
+.s1{background:#e2f3e8;color:#1f7043}.s2{background:#e3effa;color:#245b8a}.s3{background:#fdf0df;color:#9a4f00}.s4{background:#e6eaee;color:#4d5965}.s5{background:#fbe6e6;color:#a81f1f}.s6{background:#e3effa;color:#245b8a}
+.ds{display:flex;gap:8px;margin:6px 0 14px}
+.ds label{flex:1;min-width:0;border:1px solid #9fb1c3;border-radius:6px;background:#fff;text-align:center;padding-top:6px}
+.ds small{display:block;font-size:10px;font-weight:bold;color:#5c6875}
+.ds input{width:100%;border:0;background:none;text-align:center;font-size:19px;padding:3px 2px 9px;outline:0}
+.ds label:focus-within{border-color:#e08a1e;box-shadow:0 0 0 2px #e08a1e}
+.ds .m{border:2px solid #b05a00;color:#b05a00}.ds .m input{font-weight:bold}
+.ds button{flex:1;border:1px solid #9fb1c3;border-radius:6px;text-align:center;font-size:17px;min-height:48px}
+.ds button.m{font-weight:bold}
+.in{width:100%;border:1px solid #9fb1c3;border-radius:8px;background:#fff;font-size:16px;padding:12px;margin:5px 0 12px}
+.chs{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}
+.chs button{flex:none;border:1px solid #9fb1c3;border-radius:18px;padding:9px 13px;font-size:13px;min-height:38px}
+.chs .a{background:#17456b;color:#fff;font-weight:bold}
+.av{background:#fdf3e7;border-color:#f0d2ad}
+.res{font-size:14px;line-height:1.4;margin-bottom:12px}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));max-width:500px;margin:0 auto;background:#22303c;color:#fff;border-radius:8px;padding:12px 14px;font-size:14px;line-height:1.35;z-index:9}
+#toast:empty{display:none}
+dialog{border:0;border-radius:12px;padding:18px;max-width:min(420px,calc(100vw - 32px));margin:auto;color:#17456b}
+dialog::backdrop{background:rgba(20,32,44,.55)}
+dialog h2{font-size:18px;margin-bottom:8px}dialog p{font-size:15px;line-height:1.4;margin-bottom:14px;white-space:pre-line}
+dialog .bt{margin-top:8px}
+ol{padding-left:20px;font-size:14px;line-height:1.5}
+</style>
+</head>
+<body>
+<header id="topo"></header>
+<main id="tela"></main>
+<footer id="pe"></footer>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="dlg"></dialog>
+<input type="file" id="arq" hidden>
+<script id="nucleo">
+/* Regras da medição: as mesmas da janela do Excel (modMedicao). Sem tela aqui. */
+const Nucleo=(()=>{
+const EPS=1e-6;
+const xround=(x,d)=>{const f=10**d;return Math.sign(x)*Math.floor(Math.abs(x)*f+.5)/f};
+const xtrunc2=x=>Math.trunc(xround(xround(x,6)*100,4))/100;
+const fmtQ=x=>(Math.sign(x)*Math.floor(Math.abs(x)*100+.5+1e-7)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtPct=x=>(x*100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
+const num=s=>{s=String(s).replace(/%/g,'').replace(/,/g,'.').trim();return /^(\d+\.?\d*|\.\d+)$/.test(s)?parseFloat(s):null};
+const nulos=()=>[null,null,null,null];
+function lerBase(txt){
+  let b;
+  try{b=JSON.parse(txt)}catch(e){
+    throw new Error(/BASE_MEDICAO/.test(String(txt).slice(0,200))?'Arquivo incompleto. Baixe a base de novo.':'Este arquivo não é uma base de medição (BASE_...json).')}
+  if(!b||b.tipo!=='BASE_MEDICAO')throw new Error('Este arquivo não é uma base de medição (BASE_...json).');
+  if(b.versao>1)throw new Error('Esta base é de uma versão mais nova. Atualize a página do celular.');
+  if(!Array.isArray(b.linhas)||!Array.isArray(b.itens)||b.fim!==b.linhas.length)throw new Error('Arquivo incompleto. Baixe a base de novo.');
+  const ls=b.linhas.map(l=>({id:l[0],row:l[1],ci:l[2],cod:l[3],desc:l[4],frente:l[5],k:l[6],dimC:l[7],pct:l[8],inval:!!l[9],
+    r0:{supr:!!l[10],concl:!!l[11],dim:l[12],acum:l[13],obs:l[14],med:l[15]},sigC:l[16],sigE:l[17]}));
+  const itens=b.itens.map(i=>({cod:i[0],desc:i[1],un:i[2],contr:i[3],preco:i[4],fator:i[5]}));
+  // árvore frente > serviço > linhas, na ordem em que aparecem
+  const frentes=[],mf=new Map();
+  for(const l of ls){
+    let f=mf.get(l.frente);
+    if(!f){f={nome:l.frente,serv:[],m:new Map(),ids:[]};mf.set(l.frente,f);frentes.push(f)}
+    let s=f.m.get(l.cod);
+    if(!s){s={cod:l.cod,desc:l.ci?itens[l.ci-1].desc:'(código fora do contrato)',un:l.ci?itens[l.ci-1].un:'',ids:[]};f.m.set(l.cod,s);f.serv.push(s)}
+    s.ids.push(l.id);
+  }
+  for(const f of frentes){delete f.m;for(const s of f.serv)f.ids.push(...s.ids)}
+  return {id:b.id,codesc:b.codesc,escola:b.escola,med:b.medicao,maxMed:b.maxMed,meta:b.meta,geradoEm:b.geradoEm,tot:b.totContrato,itens,linhas:ls,frentes,mapa:new Map(ls.map(l=>[l.id,l]))};
+}
+// marcações guardadas que ainda valem na base nova
+function aproveitar(base,marcas){
+  const r={marcas:{},perdidas:0};
+  for(const id in marcas){const l=base.mapa.get(+id);if(l&&l.sigC===marcas[id].sigC)r.marcas[id]=marcas[id];else r.perdidas++}
+  return r;
+}
+class Medicao{
+  constructor(base,marcas,aoMudar){
+    this.b=base;this.marcas=marcas||{};this.aoMudar=aoMudar||(()=>{});this.e=new Map();this.fixo=new Map();
+    for(const l of base.linhas){
+      const n=base.med;let fora=0;
+      l.pct.forEach((p,m)=>{if(m+1!==n&&p!=null)fora+=p});
+      const p0=l.pct[n-1],mk0=p0!=null&&p0>0;let trava='';
+      if(l.inval)trava='Conferir % na Mem.Calc';
+      else if(Math.abs(l.k)<=EPS)trava='Sem quantidade';
+      else if(fora>=.999999){let a=0,k=0;for(let m=0;m<l.pct.length;m++){if(m+1!==n&&l.pct[m]!=null)a+=l.pct[m];if(a>=.999999){k=m+1;break}}trava='Medido na '+k+'ª'}
+      this.fixo.set(l.id,{fora,p0,mk0,trava});
+      const s={mk:mk0,supr:l.r0.supr,concl:l.r0.concl,dim:[...l.r0.dim],acum:l.r0.acum,obs:l.r0.obs,med:l.r0.med};
+      if(s.med===n&&s.acum!=null&&mk0&&s.acum<=1&&Math.abs(Math.min(s.acum,1)-fora-p0)>EPS)s.acum=fora+p0;
+      if(s.supr&&(mk0||fora>EPS))s.supr=false;
+      l.ini=JSON.stringify(s);
+      const g=this.marcas[l.id];
+      this.e.set(l.id,g?{mk:g.mk,supr:g.supr,concl:g.concl,dim:[...g.dim],acum:g.acum,obs:g.obs,med:g.med}:s);
+    }
+  }
+  l(id){return this.b.mapa.get(id)} st(id){return this.e.get(id)} fx(id){return this.fixo.get(id)}
+  medido(id){return this.fx(id).trava.startsWith('Medido')}
+  _mudou(id){
+    const l=this.l(id),s=this.st(id),v=this.marcas[id],t=JSON.stringify(s);
+    if(t===l.ini&&!(v&&v.env)){delete this.marcas[id];this.aoMudar(id,null);return}
+    const g={...s,dim:[...s.dim],id,sigC:l.sigC,sigE:v?v.sigE:l.sigE,env:!!(v&&v.env),pend:true,quando:agora()};
+    this.marcas[id]=g;this.aoMudar(id,g);
+  }
+  temParcial(id){const s=this.st(id);return s.med===this.b.med&&s.acum!=null}
+  efetivo(id){
+    const s=this.st(id),f=this.fx(id);
+    if(!s.mk)return null;
+    if(this.temParcial(id)){const p=xround(Math.min(s.acum,1)-f.fora,10);return p>1e-10?p:null}
+    return f.mk0?f.p0:1-f.fora;
+  }
+  executado(id){return this.fx(id).fora+(this.efetivo(id)||0)}
+  _voltar(id){
+    const s=this.st(id),r=this.l(id).r0,n=this.b.med;
+    if(r.med===n){s.acum=null;s.dim=nulos();s.med=0}
+    else if(s.med===n){s.acum=r.acum;s.dim=[...r.dim];s.med=r.med}
+  }
+  marcar(id,v){
+    const s=this.st(id),f=this.fx(id);
+    if(f.trava||s.supr)return;
+    this._voltar(id);s.mk=v;
+    if(v&&f.mk0&&!this.temParcial(id)&&f.fora+f.p0<.999999){s.acum=1;s.med=this.b.med}
+    this._mudou(id);
+  }
+  _informar(id,a,d){
+    const s=this.st(id),f=this.fx(id),l=this.l(id);
+    if(s.supr||(f.trava&&!this.medido(id)))return '';
+    if(a==null){this._voltar(id);if(!f.trava)s.mk=false;this._mudou(id);return ''}
+    if(f.trava&&a<.999999){this._voltar(id);this._mudou(id);return 'Linha já medida por inteiro: aqui só vale informar executado a mais.'}
+    s.med=this.b.med;s.acum=a;s.dim=l.dimC.map((c,k)=>d&&c!=null?d[k]:null);
+    let av='';
+    if(f.trava);
+    else if(a<=f.fora+1e-10){s.mk=false;if(f.fora>EPS)av='O executado ('+fmtPct(a)+') não passa do já medido ('+fmtPct(f.fora)+'): nada a lançar.'}
+    else s.mk=true;
+    this._mudou(id);return av;
+  }
+  percentual(id,a){return this._informar(id,a,null)}
+  dimensoes(id,d){
+    const c=this.l(id).dimC;let p0=1,p1=1,ig=true;
+    for(let k=0;k<4;k++)if(c[k]!=null){if(d[k]==null||d[k]<0)return 'Digite um número em cada medida (ex.: 1,50).';p0*=c[k];p1*=d[k];if(Math.abs(d[k]-c[k])>1e-7)ig=false}
+    if(Math.abs(p0)<1e-7)return 'Esta linha não tem dimensões para comparar.';
+    return ig?this._informar(id,1,null):this._informar(id,xround(p1/p0,10),d);
+  }
+  concluir(id,v){const s=this.st(id);if(s.supr||this.fx(id).trava)return;s.concl=v;this._mudou(id)}
+  observar(id,t){this.st(id).obs=t.replace(/\s*\n\s*/g,' ').trim();this._mudou(id)}
+  podeSupr(id){const f=this.fx(id);return !f.trava&&f.fora<=EPS&&!f.mk0}
+  supr(id,v){
+    const s=this.st(id);
+    if(v){if(s.supr||!this.podeSupr(id))return false;s.mk=false;s.acum=null;s.dim=nulos();s.concl=false;s.supr=true}
+    else{if(!s.supr)return false;s.supr=false}
+    s.med=this.b.med;this._mudou(id);return true;
+  }
+  limpar(id){this._voltar(id);const s=this.st(id);if(!this.fx(id).trava){s.mk=false;s.concl=false}this._mudou(id)}
+  elegiveis(ids){return ids.filter(i=>!this.fx(i).trava&&!this.st(i).supr)}
+  marcarVarias(ids){let n=0;for(const i of this.elegiveis(ids))if(!this.st(i).mk){this.marcar(i,true);n++}return n}
+  desmarcarVarias(ids){let n=0;for(const i of this.elegiveis(ids))if(this.st(i).mk){this.marcar(i,false);n++}return n}
+  sobra(id){const s=this.st(id);if(s.supr||!s.concl)return 0;const e=this.executado(id);return e<.999999?this.l(id).k*(1-e):0}
+  excesso(id){const s=this.st(id);return !s.supr&&s.acum!=null&&s.acum>1.000001?this.l(id).k*(s.acum-1):0}
+  situacao(id){
+    const s=this.st(id),f=this.fx(id),x=this.excesso(id),o=this.sobra(id);
+    if(f.trava){if(this.medido(id))return x>EPS?{txt:'Acrescentar '+fmtQ(x),c:6}:{txt:f.trava,c:1};return {txt:f.trava,c:5}}
+    if(s.supr)return {txt:'SUPR',c:5};
+    if(o>EPS)return {txt:'Suprimir '+fmtQ(o),c:3};
+    if(x>EPS)return {txt:'Acrescentar '+fmtQ(x),c:6};
+    if(s.mk){const e=this.executado(id);return {txt:e<.999999?'Nesta medição · '+Math.round(e*100)+'%':'Nesta medição',c:2}}
+    if(f.mk0)return {txt:'Será retirada',c:4};
+    if(f.fora>EPS)return {txt:'Parcial '+Math.round(f.fora*100)+'%',c:3};
+    return {txt:'Não medido',c:4};
+  }
+  valor(id){const l=this.l(id);if(!l.ci)return 0;const i=this.b.itens[l.ci-1];return l.k*i.preco*i.fator}
+  andamento(ids){let v=0,e=0,q=0,qe=0,n=0;for(const i of ids){const x=this.executado(i),w=this.valor(i);v+=w;e+=w*x;q++;qe+=x;if(this.marcas[i])n++}return {pct:v>0?e/v:(q?qe/q:0),tocadas:n}}
+  // valor medido com a regra da aba ITENS: corta 2 casas, teto no contrato, saldo exato na conclusão
+  contrato(){
+    const b=this.b,M=b.maxMed,P=b.itens.map(()=>Array(M).fill(0)),nV=b.itens.map(()=>0),nW=b.itens.map(()=>Array(M).fill(0)),val=Array(M).fill(0);
+    for(const l of b.linhas){
+      if(!l.ci||Math.abs(l.k)<=EPS)continue;
+      const c=l.ci-1,tr=this.fx(l.id).trava;let a=0;nV[c]++;
+      for(let m=0;m<M;m++){const x=m+1===b.med&&!tr?this.efetivo(l.id):l.pct[m];if(x!=null){a+=x;P[c][m]+=l.k*x}if(a<.999999)nW[c][m]++}
+    }
+    b.itens.forEach((it,c)=>{let ant=0;for(let m=0;m<M;m++){const fim=nV[c]>0&&nW[c][m]===0,saldo=m?xround(it.contr-ant,8):it.contr;let q=fim?saldo:Math.max(0,Math.min(xtrunc2(P[c][m]),saldo));ant+=q;val[m]+=q*it.preco*it.fator}});
+    const total=val.reduce((x,y)=>x+y,0);
+    return {val,total,pct:b.tot>0?total/b.tot:0,nesta:b.tot>0?val[b.med-1]/b.tot:0};
+  }
+  tocadas(){return Object.values(this.marcas).sort((a,b)=>this.l(a.id).row-this.l(b.id).row)}
+  naoEnviadas(){return Object.values(this.marcas).filter(g=>g.pend).length}
+  marcarEnviadas(){for(const g of Object.values(this.marcas)){g.env=true;g.pend=false;this.aoMudar(g.id,g)}}
+  exportar(quando){
+    const n=x=>x==null?'':String(x),sn=x=>x?'S':'N';
+    const t=s=>[...Array(s.length).keys()].map(i=>{const c=s.charCodeAt(i);return c<32||c>126||c===59||c===92||c===34?'\\u'+c.toString(16).padStart(4,'0'):s[i]}).join('');
+    const o=['MEDICAO_CELULAR;1;'+[this.b.codesc,this.b.med,t(this.b.id),quando].join(';'),
+      'ID;CODIGO;LINHA;SIG_CONTRATO;SIG_ESTADO;MARCADA;SUPR;CONCLUIDO;EXECUTADO;ACUMULADO;DIM1;DIM2;DIM3;QTD;MARCADO_EM;FRENTE;MEMORIA;OBSERVACAO'];
+    const ts=this.tocadas();
+    for(const g of ts){const l=this.l(g.id),s=this.st(g.id),p=this.temParcial(g.id);
+      o.push([g.id,l.cod,l.row,g.sigC,g.sigE,sn(s.mk),sn(s.supr),sn(s.concl),n(xround(this.executado(g.id),10)),p?n(s.acum):'',...s.dim.map(d=>p?n(d):''),g.quando,t(l.frente),t(l.desc),t(s.obs)].join(';'))}
+    o.push('FIM;'+ts.length);
+    return o.join('\r\n')+'\r\n';
+  }
+}
+const agora=()=>{const d=new Date(),z=x=>String(x).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'T'+z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds())};
+return {lerBase,aproveitar,Medicao,num,fmtQ,fmtPct,agora};
+})();
+</script>
+<script>
+const VERSAO='1.0';
+const $=s=>document.querySelector(s),{fmtQ,fmtPct,num}=Nucleo;
+const h=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* ---------- guardar no aparelho ---------- */
+let bd;
+const abrirBd=()=>new Promise((ok,er)=>{const r=indexedDB.open('medicao',1);r.onupgradeneeded=()=>{r.result.createObjectStore('bases');r.result.createObjectStore('marcas')};r.onsuccess=()=>ok(r.result);r.onerror=()=>er(r.error)});
+const tx=(modo,f)=>new Promise((ok,er)=>{const t=bd.transaction(['bases','marcas'],modo);let v;t.oncomplete=()=>ok(v&&'result'in v?v.result:undefined);t.onerror=t.onabort=()=>er(t.error);v=f(t.objectStore('bases'),t.objectStore('marcas'))});
+const faixa=k=>IDBKeyRange.bound(k+'|',k+'|\uffff');
+const chaveMarca=(k,id)=>k+'|'+id;
+let med=null,chave='',falhou=false;
+function gravarMarca(id,g){const k=chave;return tx('readwrite',(b,m)=>g?m.put(g,chaveMarca(k,id)):m.delete(chaveMarca(k,id))).catch(()=>{if(!falhou){falhou=true;aviso('Não consegui guardar','O celular recusou guardar a última marcação. Libere espaço e envie as marcações agora, antes de fechar a página.')}})}
+async function abrirObra(k){
+  if(med&&chave===k)return true;
+  const txt=await tx('readonly',b=>b.get(k));if(!txt)return false;
+  const ls=await tx('readonly',(b,m)=>m.getAll(faixa(k)));
+  chave=k;med=new Nucleo.Medicao(Nucleo.lerBase(txt.texto),Object.fromEntries(ls.map(g=>[g.id,g])),gravarMarca);filtro='t';busca='';return true;
+}
+/* ---------- avisos ---------- */
+let tt;function toast(s){$('#toast').textContent=s;clearTimeout(tt);tt=setTimeout(()=>$('#toast').textContent='',4500)}
+function escolha(tit,txt,ops){return new Promise(ok=>{const d=$('#dlg');d.innerHTML='<h2>'+h(tit)+'</h2><p>'+h(txt)+'</p>'+ops.map((o,i)=>'<button class="bt '+(o.c||'bs')+'" data-i="'+i+'">'+h(o.t)+'</button>').join('');d.returnValue='';d.onclick=e=>{const b=e.target.closest('[data-i]');if(b)d.close(b.dataset.i)};d.onclose=()=>ok(d.returnValue===''?null:ops[+d.returnValue].v);d.showModal()})}
+const aviso=(t,x)=>escolha(t,x,[{t:'Entendi',v:1,c:' '}]);
+const confirma=(t,x,b)=>escolha(t,x,[{t:b,v:true,c:' '},{t:'Cancelar',v:null}]);
+/* ---------- pronto para usar sem sinal ---------- */
+let pronto=false;
+async function verPronto(){try{pronto=!!(navigator.serviceWorker&&navigator.serviceWorker.controller&&await caches.match('./index.html'))}catch(e){pronto=false}const p=$('#topo .off');if(p){p.className='off'+(pronto?'':' n');p.textContent=pronto?'SEM SINAL: OK':'PREPARANDO'}}
+/* ---------- telas ---------- */
+let filtro='t',busca='';
+const CK='<span class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M4 12.5l5.5 5.5L20 7"/></svg></span>';
+const rota=()=>location.hash.replace(/^#\/?/,'').split('/').filter(Boolean).map(decodeURIComponent);
+const ir=(...p)=>{location.hash='#/'+p.map(encodeURIComponent).join('/')};
+const volta=(...p)=>'#/'+p.map(encodeURIComponent).join('/');
+let pai='#/';
+function topo(t,s,v){pai=v;$('#topo').innerHTML=(v?'<button class="v" data-a="volta" aria-label="Voltar">‹</button>':'')+'<div class="t"><h1>'+h(t)+'</h1><p>'+h(s)+'</p></div><span class="off n">PREPARANDO</span>';verPronto()}
+const pe=x=>$('#pe').innerHTML=x?'<div>'+x+'</div>':'';
+const dt=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4)+' '+s.slice(11,16):'';
+const dims=(d)=>d.map((x,k)=>x==null?null:k===3&&Number.isInteger(x)?String(x):fmtQ(x)).filter(x=>x!=null).join(' x ');
+const barra=(p,c='',meta=0)=>'<div class="bar '+c+'"><i style="width:'+Math.max(0,Math.min(100,p*100)).toFixed(2)+'%"></i>'+(meta?'<u style="left:'+Math.min(99,meta*100)+'%"></u>':'')+'</div>';
+async function telaObras(){
+  topo('Medição de obra','Versão '+VERSAO,'');
+  const ks=await tx('readonly',b=>b.getAllKeys()),bs=await tx('readonly',b=>b.getAll());
+  const ms=await tx('readonly',(b,m)=>m.getAll()),mk=await tx('readonly',(b,m)=>m.getAllKeys());
+  let x='';
+  bs.forEach((b,i)=>{const pre=ks[i]+'|';let n=0;mk.forEach((k,j)=>{if(k.startsWith(pre)&&ms[j].pend)n++});
+    x+='<div class="card"><button style="width:100%" data-a="obra" data-k="'+h(ks[i])+'"><div class="nm">'+h(b.escola||'Obra '+b.codesc)+'</div><div class="sm">'+h(b.codesc)+' · '+b.med+'ª medição<br>base de '+dt(b.geradoEm)+'</div>'+(n?'<span class="se s3">'+n+' não enviada'+(n>1?'s':'')+'</span>':'')+'</button><div style="text-align:right"><button class="sm vm" style="padding:8px" data-a="apagar" data-k="'+h(ks[i])+'" data-n="'+n+'">Tirar do celular</button></div></div>'});
+  if(!bs.length)x='<div class="card br"><div class="nm" style="margin-bottom:8px">Nenhuma obra carregada</div><ol><li>No controle da obra (Excel), clique em LEVAR PARA O CELULAR.</li><li>Salve o arquivo BASE no Drive.</li><li>Aqui, toque em Carregar base e escolha esse arquivo.</li></ol></div>';
+  $('#tela').innerHTML=x;pe('<button class="bt" data-a="carregar">Carregar base</button>');
+}
+function cartaoContrato(){
+  const c=med.contrato(),m=med.b.meta;
+  return '<div class="card"><div class="lb">Contrato medido (prévia)</div><div class="f"><div class="gr">'+fmtPct(c.pct)+'</div><div class="sm">'+(m>0?(c.pct>=m-1e-6?'meta de '+fmtPct(m)+' atingida':'meta '+fmtPct(m)+' · faltam '+fmtPct(m-c.pct)):'nesta medição '+fmtPct(c.nesta))+'</div></div>'+barra(c.pct,'',m)+'</div>';
+}
+function telaObra(){
+  const b=med.b,n=med.naoEnviadas();topo(b.escola||'Obra '+b.codesc,b.codesc+' · '+b.med+'ª medição · base de '+dt(b.geradoEm).slice(0,10),volta());
+  $('#tela').innerHTML=cartaoContrato()+'<input class="in" id="busca" type="search" placeholder="Buscar código, serviço ou ambiente" aria-label="Buscar" value="'+h(busca)+'"><div id="lista"></div>';
+  listaObra();pe('<button class="bt" data-a="enviar">Enviar para a planilha'+(n?' ('+n+')':'')+'</button>');
+}
+const semAcento=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+function listaObra(){
+  const q=semAcento(busca.trim());
+  if(q){
+    const ps=q.split(/\s+/),r=[];
+    for(const f of med.b.frentes)for(const s of f.serv)for(const id of s.ids){const t=semAcento(s.cod+' '+s.desc+' '+f.nome+' '+med.l(id).desc);if(ps.every(p=>t.includes(p)))r.push([id,f,s])}
+    $('#lista').innerHTML='<div class="lb" style="margin-bottom:8px">'+r.length+' linha(s)'+(r.length>60?', mostrando 60':'')+'</div>'+r.slice(0,60).map(([id,f,s])=>linha(id,f.nome+' · '+s.desc)).join('');return;
+  }
+  $('#lista').innerHTML=med.b.frentes.map((f,i)=>{const a=med.andamento(f.ids);return '<button class="card" data-a="frente" data-i="'+i+'"><div class="f"><div><div class="nm">'+h(f.nome)+'</div><div class="sm">'+f.ids.length+' linhas'+(a.tocadas?' · '+a.tocadas+' marcada'+(a.tocadas>1?'s':'')+' no celular':'')+'</div></div><div class="pc">'+Math.floor(a.pct*100+1e-6)+'%</div></div>'+barra(a.pct,'p')+'</button>'}).join('');
+}
+function botoesFaixa(ids,nome){
+  const el=med.elegiveis(ids),nm=el.filter(i=>!med.st(i).mk).length,su=ids.filter(i=>med.st(i).supr),po=ids.filter(i=>!med.st(i).supr&&med.podeSupr(i));
+  return '<div class="row"><button class="bt bs" data-a="mfaixa" '+(el.length?'':'disabled')+'>'+(nm||!el.length?'Marcar '+nome:'Desmarcar '+nome)+'</button><button class="bt bs vm" data-a="sfaixa" '+(su.length||po.length?'':'disabled')+'>'+(!po.length&&su.length?'Tirar SUPR':'SUPR '+nome)+'</button></div>';
+}
+function telaFrente(fi){
+  const f=med.b.frentes[fi];topo(f.nome,f.serv.length+' serviços · '+f.ids.length+' linhas',volta('o',chave));faixaAtual={ids:f.ids,nome:'a frente toda',ref:'frente'};
+  $('#tela').innerHTML=botoesFaixa(f.ids,'frente')+f.serv.map((s,i)=>{const a=med.andamento(s.ids),su=s.ids.every(x=>med.st(x).supr);return '<button class="card" data-a="serv" data-f="'+fi+'" data-i="'+i+'"><div class="f"><div><div class="sm" style="margin:0">'+h(s.cod)+'</div><div class="nm">'+h(s.desc)+'</div><div class="sm">'+s.ids.length+' linha'+(s.ids.length>1?'s':'')+(a.tocadas?' · '+a.tocadas+' marcada'+(a.tocadas>1?'s':'')+' no celular':'')+'</div></div><div class="pc '+(su?'vm':'')+'">'+(su?'SUPR':Math.floor(a.pct*100+1e-6)+'%')+'</div></div></button>'}).join('');
+  pe('');
+}
+let faixaAtual=null;
+function linha(id,extra){
+  const l=med.l(id),s=med.st(id),f=med.fx(id),x=med.situacao(id),on=s.mk||med.medido(id),un=l.ci?med.b.itens[l.ci-1].un:'';
+  return '<div class="card lin '+(on?'on ':'')+(f.trava||s.supr?'tr':'')+'"><button class="cx" data-a="caixa" data-id="'+id+'" role="checkbox" aria-checked="'+on+'" aria-label="Executado conforme projeto: '+h(l.desc)+'">'+CK+'</button><button class="tx" data-a="linha" data-id="'+id+'"><span><span class="nm">'+h(l.desc)+'</span><span class="sm" style="display:block">'+(extra?h(extra)+'<br>':'')+h(dims(l.dimC))+' = '+fmtQ(l.k)+' '+h(un)+(s.obs?' · com observação':'')+'</span><span class="se s'+x.c+'">'+h(x.txt)+'</span></span><span aria-hidden="true">›</span></button></div>';
+}
+const passa=id=>{const s=med.st(id);return filtro==='t'||(filtro==='n'&&!med.fx(id).trava&&!s.supr&&!s.mk)||(filtro==='d'&&s.mk)||(filtro==='s'&&s.supr)};
+function telaServ(fi,si){
+  const f=med.b.frentes[fi],s=f.serv[si];topo(f.nome,s.cod+' · '+s.desc,volta('o',chave,'f',fi));faixaAtual={ids:s.ids,nome:'o serviço todo',ref:'serviço'};
+  const v=s.ids.filter(passa);
+  $('#tela').innerHTML=botoesFaixa(s.ids,'serviço')+'<div class="chs">'+[['t','Todas'],['n','Não medidas'],['d','Desta medição'],['s','SUPR']].map(([k,t])=>'<button data-a="filtro" data-k="'+k+'" class="'+(filtro===k?'a':'')+'">'+t+'</button>').join('')+'</div>'+(v.length?v.map(i=>linha(i)).join(''):'<div class="card br sm">Nenhuma linha neste filtro.</div>');
+  pe('<button class="bt bs" data-a="serv" data-t="1" data-f="'+fi+'" data-i="'+(si-1)+'" '+(si?'':'disabled')+'>‹ Serviço anterior</button><button class="bt" data-a="serv" data-t="1" data-f="'+fi+'" data-i="'+(si+1)+'" '+(si<f.serv.length-1?'':'disabled')+'>Próximo serviço ›</button>');
+}
+function achar(id){const b=med.b;for(let f=0;f<b.frentes.length;f++)for(let s=0;s<b.frentes[f].serv.length;s++)if(b.frentes[f].serv[s].ids.includes(id))return [f,s]}
+function resumoLinha(id){
+  const l=med.l(id),s=med.st(id),f=med.fx(id),un=' '+(l.ci?med.b.itens[l.ci-1].un:''),p=med.efetivo(id),o=med.sobra(id),x=med.excesso(id);
+  if(s.supr)return 'Linha SUPR: entra inteira nas supressões possíveis ('+fmtQ(l.k)+un+').';
+  let t=f.trava?f.trava+'.':(p==null?'Nada a lançar na ':'Lança na ')+med.b.med+'ª'+(p==null?'':': '+fmtPct(p))+(f.fora>1e-6?' (já medido '+fmtPct(f.fora)+')':'')+'.';
+  if(o>1e-6)t+=' A sobra de '+fmtQ(o)+un+' vai para supressões possíveis.';
+  if(x>1e-6)t+=' O excedente de '+fmtQ(x)+un+' vai para acréscimos possíveis.';
+  const e=med.executado(id);if(!f.trava&&o<=1e-6&&e>1e-6&&e<.999999)t+=' O saldo fica a medir.';
+  return t;
+}
+function telaLinha(id){
+  const [fi,si]=achar(id),l=med.l(id),s=med.st(id),fx=med.fx(id),un=l.ci?med.b.itens[l.ci-1].un:'',ed=!s.supr&&(!fx.trava||med.medido(id)),dis=ed?'':'disabled';
+  topo(l.desc,l.cod+' · linha '+l.row+' da Mem.Calc',volta('o',chave,'s',fi,si));
+  const nomes=['DIM 1','DIM 2','DIM 3','QTD'],a=s.acum!=null?s.acum:med.executado(id);
+  $('#tela').innerHTML='<div class="sm" style="margin:0 0 10px">'+h(med.b.frentes[fi].nome)+'<br>'+h(med.b.frentes[fi].serv[si].desc)+'</div><div class="lb">Contratado</div><div style="font-size:17px;margin:4px 0 14px">'+h(dims(l.dimC))+' = <b>'+fmtQ(l.k)+' '+h(un)+'</b></div>'+
+   '<div class="lb">Executado (toque para corrigir)</div><div class="ds" id="ds">'+l.dimC.map((c,k)=>c==null?'':'<label><small>'+nomes[k]+'</small><input inputmode="decimal" autocomplete="off" data-d="'+k+'" aria-label="'+nomes[k]+' executada" '+dis+'></label>').join('')+'</div>'+
+   '<div class="lb">Ou em parte (% pronto até hoje)</div><div class="ds" id="ps">'+[25,50,75,100].map(p=>'<button data-a="pct" data-p="'+p+'" '+dis+'>'+p+'</button>').join('')+'<label style="flex:1.6"><small>%</small><input inputmode="decimal" autocomplete="off" id="pc" aria-label="Percentual pronto até hoje" '+dis+'></label></div>'+
+   '<button class="card f av '+(s.concl?'on':'')+'" id="cc" data-a="concl" role="checkbox" aria-checked="'+s.concl+'" '+(s.supr||fx.trava?'disabled':'')+' style="justify-content:flex-start">'+CK+'<span><span class="nm">Item concluído</span><span class="sm" style="display:block">Não terá mais execução. Se faltou, a sobra vai para supressões.</span></span></button>'+
+   '<div class="card res" id="res"></div><div class="lb">Observação</div><textarea class="in" id="obs" rows="3">'+h(s.obs)+'</textarea>'+
+   '<div class="row"><button class="bt bs vm" data-a="supr" '+(s.supr||med.podeSupr(id)?'':'disabled')+'>'+(s.supr?'Tirar SUPR':'SUPR')+'</button><button class="bt bs" data-a="limpar" '+(fx.trava||s.supr?'disabled':'')+'>Limpar</button></div>'+
+   (!s.supr&&!fx.trava&&!med.podeSupr(id)?'<div class="sm">Linha com medição não pode ser SUPR. Use Item concluído.</div>':'');
+  preencherLinha(id);
+  const ids=med.b.frentes[fi].serv[si].ids,p=ids.indexOf(id);
+  pe('<button class="bt bs" data-a="linha" data-t="1" data-id="'+(ids[p-1]||'')+'" '+(p?'':'disabled')+'>‹ Anterior</button><button class="bt" data-a="linha" data-t="1" data-id="'+(ids[p+1]||'')+'" '+(p<ids.length-1?'':'disabled')+'>Próxima linha ›</button>');
+}
+// atualiza números sem refazer a tela (para não perder o teclado)
+function preencherLinha(id,menos){
+  const l=med.l(id),s=med.st(id);
+  document.querySelectorAll('#ds input').forEach(i=>{const k=+i.dataset.d,v=s.dim[k]??l.dimC[k];if(menos!=='d')i.value=k===3&&Number.isInteger(v)?v:v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:4,useGrouping:false});i.parentNode.className=s.dim[k]!=null&&Math.abs(s.dim[k]-l.dimC[k])>1e-7?'m':''});
+  const a=s.acum!=null?s.acum:med.executado(id),pc=$('#pc');
+  if(menos!=='p')pc.value=a>1e-6?(a*100).toLocaleString('pt-BR',{maximumFractionDigits:2,useGrouping:false}):'';
+  document.querySelectorAll('#ps button').forEach(b=>b.className=Math.abs(a*100-b.dataset.p)<1e-6?'m':'');
+  const cc=$('#cc');cc.classList.toggle('on',s.concl);cc.setAttribute('aria-checked',s.concl);
+  $('#res').innerHTML='<span class="se s'+med.situacao(id).c+'" style="margin:0 0 6px">'+h(med.situacao(id).txt)+'</span><br>'+h(resumoLinha(id));
+}
+function telaEnviar(){
+  const b=med.b,t=med.tocadas(),n=med.naoEnviadas();topo('Enviar para a planilha',b.med+'ª medição · '+b.codesc,volta('o',chave));
+  let ex=0,pa=0,su=0,ou=0;
+  for(const g of t){const s=med.st(g.id);if(s.supr)su++;else if(s.mk&&s.acum==null)ex++;else if(s.acum!=null)pa++;else ou++}
+  const r=(x,v)=>'<div class="f" style="margin-top:9px;font-size:15px"><span>'+x+'</span><b>'+v+'</b></div>';
+  $('#tela').innerHTML=cartaoContrato()+'<div class="card"><div class="lb">O que foi marcado no celular</div>'+r('Executadas conforme projeto',ex)+r('Em parte ou com outra medida',pa)+r('SUPR',su)+r('Só observação, concluído ou desmarcadas',ou)+r('Total de linhas',t.length)+r('Ainda não enviadas',n)+'</div>'+
+   '<div class="card br"><div class="nm">Arquivo de marcações</div><div class="sm" style="margin-bottom:10px">Vai com todas as linhas marcadas nesta medição, mesmo as já enviadas. Importar de novo não duplica nada.</div><button class="bt" data-a="compartilhar" '+(t.length?'':'disabled')+'>Compartilhar (Drive, e-mail...)</button><button class="bt bs" style="margin-top:8px" data-a="baixar" '+(t.length?'':'disabled')+'>Salvar no celular</button></div>'+
+   '<div class="sm">Nada é apagado do celular ao enviar. Não abra o arquivo no Excel: no controle, use o botão TRAZER DO CELULAR.</div>';
+  pe('');
+}
+async function desenhar(){
+  const r=rota();
+  if(r[0]!=='o')return telaObras();
+  if(!await abrirObra(r[1])){location.replace('#/');return}
+  if(r[2]==='f'&&med.b.frentes[+r[3]])telaFrente(+r[3]);
+  else if(r[2]==='s'&&med.b.frentes[+r[3]]?.serv[+r[4]])telaServ(+r[3],+r[4]);
+  else if(r[2]==='l'&&med.l(+r[3]))telaLinha(+r[3]);
+  else if(r[2]==='enviar')telaEnviar();
+  else telaObra();
+}
+const rol={};let ultima='';
+async function navegar(){const n=location.hash;if(ultima)rol[ultima]=scrollY;ultima=n;await desenhar();scrollTo(0,/\/l\//.test(n)?0:rol[n]||0)}
+/* ---------- ações ---------- */
+async function carregar(arq){
+  let txt,b;
+  try{txt=await arq.text();b=Nucleo.lerBase(txt)}catch(e){return aviso('Não deu para carregar',e.message||'Não consegui ler o arquivo.')}
+  const k=b.codesc+'_'+b.med,antes=await tx('readonly',(x,m)=>m.getAll(faixa(k)));let fica=[];
+  if(antes.length){
+    const r=Nucleo.aproveitar(b,Object.fromEntries(antes.map(g=>[g.id,g]))),n=antes.filter(g=>g.pend).length,q=Object.keys(r.marcas).length;
+    const v=await escolha('Esta medição já está no celular','Há '+antes.length+' linha(s) marcada(s), '+n+' ainda não enviada(s).'+(r.perdidas?'\n'+r.perdidas+' linha(s) mudaram na planilha e perdem a marcação do celular.':''),[{t:'Manter as '+q+' marcações',v:'m',c:' '},{t:'Começar do zero com a base nova',v:'z'},{t:'Cancelar',v:null}]);
+    if(!v)return;
+    if(v==='m')fica=Object.values(r.marcas);
+    else if(n&&!await confirma('Apagar marcações?',n+' marcação(ões) ainda não enviada(s) serão apagadas deste celular.','Apagar e começar do zero'))return;
+  }
+  try{await tx('readwrite',(x,m)=>{m.delete(faixa(k));fica.forEach(g=>m.put(g,chaveMarca(k,g.id)));return x.put({texto:txt,codesc:b.codesc,escola:b.escola,med:b.med,geradoEm:b.geradoEm},k)})}
+  catch(e){return aviso('Não consegui guardar','O celular recusou guardar a base. Verifique o espaço livre. Nada foi alterado.')}
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  med=null;toast('Base carregada: '+b.linhas.length+' linhas.');if(rota()[1]===k)desenhar();else ir('o',k);
+}
+function arquivo(){const q=Nucleo.agora(),n='MEDICAO_'+med.b.codesc+'_MED'+String(med.b.med).padStart(2,'0')+'_'+q.slice(0,16).replace('T','_').replace(':','')+'.csv';return new File([med.exportar(q)],n,{type:'text/csv'})}
+function baixar(f){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+async function enviado(){med.marcarEnviadas();telaEnviar()}
+const A={
+  volta(){location.hash=pai},
+  carregar(){$('#arq').value='';$('#arq').click()},
+  obra(d){ir('o',d.k)},
+  async apagar(d){if(await confirma('Tirar do celular?',(+d.n?d.n+' marcação(ões) ainda NÃO enviada(s) serão perdidas.\n':'')+'A obra sai só deste celular. A planilha não muda.','Tirar do celular')){await tx('readwrite',(b,m)=>{m.delete(faixa(d.k));return b.delete(d.k)});if(chave===d.k)med=null;telaObras()}},
+  enviar(){ir('o',chave,'enviar')},
+  frente(d){ir('o',chave,'f',d.i)},
+  serv(d){filtro='t';const u=volta('o',chave,'s',d.f,d.i);d.t?location.replace(u):location.hash=u},
+  linha(d){const u=volta('o',chave,'l',d.id);d.t?location.replace(u):location.hash=u},
+  filtro(d){filtro=d.k;desenhar()},
+  caixa(d){const id=+d.id,s=med.st(id),f=med.fx(id);if(s.supr)return toast('Linha SUPR: abra a linha e tire o SUPR para medir.');if(f.trava)return toast(f.trava+'.');
+    med.marcar(id,!s.mk);const y=scrollY;if(rota().length===2&&busca){listaObra()}else desenhar().then(()=>scrollTo(0,y))},
+  async mfaixa(){const {ids,nome,ref}=faixaAtual,el=med.elegiveis(ids),falta=el.filter(i=>!med.st(i).mk).length,y=scrollY;
+    if(falta){if(falta>5&&!await confirma('Marcar '+nome+'?',falta+' linha(s) serão marcadas como executadas 100%.','Marcar '+falta+' linhas'))return;toast(med.marcarVarias(ids)+' linha(s) marcada(s).')}
+    else{if(!await confirma('Desmarcar '+nome+'?',el.length+' linha(s) perdem a marcação desta medição.','Desmarcar '+ref))return;toast(med.desmarcarVarias(ids)+' linha(s) desmarcada(s).')}
+    desenhar();scrollTo(0,y)},
+  async sfaixa(){const {ids,nome}=faixaAtual,po=ids.filter(i=>!med.st(i).supr&&med.podeSupr(i)),y=scrollY;
+    if(po.length){const m=po.filter(i=>med.st(i).mk).length;if(!await confirma('SUPR para '+nome+'?',po.length+' linha(s) ficam como "não será executada".'+(m?' '+m+' perdem a marcação desta medição.':''),'Colocar SUPR'))return;po.forEach(i=>med.supr(i,true))}
+    else{if(!await confirma('Tirar SUPR?','As linhas voltam a poder ser medidas.','Tirar SUPR'))return;ids.filter(i=>med.st(i).supr).forEach(i=>med.supr(i,false))}
+    desenhar();scrollTo(0,y)},
+  pct(d){const id=+rota()[3],a=med.percentual(id,d.p/100);if(a)toast(a);preencherLinha(id)},
+  concl(){const id=+rota()[3];med.concluir(id,!med.st(id).concl);preencherLinha(id)},
+  supr(){const id=+rota()[3],s=med.st(id);med.supr(id,!s.supr);telaLinha(id)},
+  limpar(){const id=+rota()[3];med.limpar(id);telaLinha(id);toast('Linha sem marcação nesta medição.')},
+  baixar(){baixar(arquivo());enviado();toast('Arquivo salvo na pasta de downloads. Envie-o para o Drive.')},
+  async compartilhar(){const f=arquivo();
+    if(!(navigator.canShare&&navigator.canShare({files:[f]}))){baixar(f);enviado();return toast('Este navegador não compartilha arquivos. O arquivo foi salvo nos downloads.')}
+    try{await navigator.share({files:[f]});enviado();toast('Arquivo compartilhado. Confira se ele chegou ao Drive.')}
+    catch(e){if(e.name!=='AbortError')aviso('Não consegui compartilhar','Use o botão Salvar no celular e envie o arquivo para o Drive.')}}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a](b.dataset)});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.id==='busca'){busca=t.value;return listaObra()}
+  if(t.id==='arq'||rota()[2]!=='l')return;
+  const id=+rota()[3];
+  if(t.id==='obs')med.observar(id,t.value);
+  else if(t.id==='pc'){const v=num(t.value);if(t.value.trim()&&v==null)return toast('Digite o percentual pronto até hoje (ex.: 75).');const a=med.percentual(id,v==null?null:v/100);if(a)toast(a);preencherLinha(id,'p')}
+  else if(t.dataset.d){const d=[null,null,null,null];document.querySelectorAll('#ds input').forEach(i=>d[+i.dataset.d]=num(i.value));const a=med.dimensoes(id,d);if(a)toast(a);else $('#toast').textContent='';preencherLinha(id,'d')}
+});
+document.addEventListener('focusin',e=>{if(e.target.matches('.ds input'))setTimeout(()=>e.target.select(),0)});
+$('#arq').addEventListener('change',e=>{if(e.target.files[0])carregar(e.target.files[0])});
+addEventListener('hashchange',navegar);
+if('scrollRestoration'in history)history.scrollRestoration='manual';
+(async()=>{
+  try{bd=await abrirBd()}catch(e){$('#tela').innerHTML='<div class="card av">Este navegador não deixa guardar as marcações (modo anônimo?). Abra no Chrome ou Safari em modo normal.</div>';return}
+  await navegar();
+  if('serviceWorker'in navigator){navigator.serviceWorker.addEventListener('controllerchange',verPronto);try{await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;setTimeout(verPronto,800)}catch(e){}}
+})();
+</script>
+</body>
+</html>

@@ -69,6 +69,8 @@ main{padding:12px 12px 110px;max-width:640px;margin:0 auto}
 .chs{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}
 .chs button{flex:none;border:1px solid #9fb1c3;border-radius:18px;padding:9px 13px;font-size:13px;min-height:38px}
 .chs .a{background:#17456b;color:#fff;font-weight:bold}
+.ops{margin:10px 0 0}.op small,.op span{display:block;font-weight:normal;font-size:12px;color:#5c6875;overflow-wrap:anywhere}.op b{display:block;font-size:16px;margin:3px 0}
+.op[aria-pressed=true]{background:#e3effa;border-color:#17456b;box-shadow:0 0 0 1px #17456b}
 .av{background:#fdf3e7;border-color:#f0d2ad}
 .res{font-size:14px;line-height:1.4;margin-bottom:12px}
 #toast{position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));max-width:500px;margin:0 auto;background:#22303c;color:#fff;border-radius:8px;padding:12px 14px;font-size:14px;line-height:1.35;z-index:9}
@@ -146,12 +148,6 @@ function lerBase(txt){
   }
   for(const f of frentes){delete f.m;for(const s of f.serv)f.ids.push(...s.ids)}
   return {id:b.id,codesc:b.codesc,escola:b.escola,med:b.medicao,maxMed:b.maxMed,meta:b.meta,geradoEm:b.geradoEm,tot:b.totContrato,itens,linhas:ls,frentes,mapa:new Map(ls.map(l=>[l.id,l]))};
-}
-// marcações guardadas que ainda valem na base nova
-function aproveitar(base,marcas){
-  const r={marcas:{},perdidas:0};
-  for(const id in marcas){const l=base.mapa.get(+id);if(l&&l.sigC===marcas[id].sigC)r.marcas[id]=marcas[id];else r.perdidas++}
-  return r;
 }
 class Medicao{
   constructor(base,marcas,aoMudar){
@@ -278,6 +274,60 @@ class Medicao{
     return o.join('\r\n')+'\r\n';
   }
 }
+// como a linha está: valor principal e detalhes, para mostrar e para comparar (mesmos campos da EstadoLinha do modCelular)
+function retrato(m,id){
+  const l=m.l(id),s=m.st(id),f=m.fx(id),e=s.acum!=null?s.acum:m.executado(id),x=[];
+  const v=s.supr?'SUPR':f.trava&&!(m.medido(id)&&e>1.000001)?f.trava:e<1e-7?'Não medido':fmtPct(e);
+  if(s.dim.some(d=>d!=null))x.push('medidas '+s.dim.filter(d=>d!=null).map(d=>d.toLocaleString('pt-BR',{maximumFractionDigits:4})).join(' x '));
+  if(s.concl)x.push('concluído');
+  if(s.obs)x.push('obs.: '+s.obs);
+  const n=y=>y==null?'-':xround(y,8);
+  return {v,x:x.join(' · '),chave:[n(m.efetivo(id)),n(e),s.supr,s.concl,...s.dim.map(n),s.obs.trim()].join('|')};
+}
+// a planilha recusaria esta marcação na volta?
+function recusada(m,id){
+  const s=m.st(id),f=m.fx(id);
+  if(f.trava){if(m.medido(id)&&s.acum>1)return '';return s.mk||s.supr||s.concl||s.acum!=null?'Linha bloqueada na planilha: '+f.trava+'.':''}
+  return s.supr&&(f.fora>EPS||f.mk0)?'A linha já tem medição na planilha e não pode ser SUPR.':'';
+}
+// base nova da mesma medição: o que acontece com cada linha
+function comparar(antiga,nova,marcas){
+  const r={livres:[],mantidas:[],iguais:[],decidir:[],refazer:[]},cel=new Medicao(antiga,{...marcas});
+  const planilha=new Medicao(nova,{}),valem={};
+  for(const id in marcas){const l=nova.mapa.get(+id);if(l&&l.sigC===marcas[id].sigC)valem[id]=marcas[id]}
+  const junto=new Medicao(nova,valem);
+  for(const l of nova.linhas){const a=antiga.mapa.get(l.id);if(!marcas[l.id]&&(!a||a.sigC!==l.sigC||a.sigE!==l.sigE))r.livres.push(l.id)}
+  for(const l of antiga.linhas)if(!marcas[l.id]&&!nova.mapa.has(l.id))r.livres.push(l.id);
+  for(const g of cel.tocadas()){
+    const id=g.id,n=nova.mapa.get(id);let motivo='';
+    if(!n)motivo='A linha foi retirada da planilha.';
+    else if(!valem[id])motivo='O contratado mudou na planilha.';
+    else{
+      const c=retrato(junto,id),p=retrato(planilha,id);
+      if(c.chave===p.chave){r.iguais.push(id);continue}
+      if(!g.env&&g.sigE===n.sigE){r.mantidas.push(id);continue}
+      motivo=recusada(junto,id);
+      if(!motivo){r.decidir.push({id,cel:c,plan:p,env:!!g.env,quando:g.quando});continue}
+    }
+    const l=cel.l(id),c=retrato(cel,id);
+    r.refazer.push({id,motivo,desc:l.desc,cod:l.cod,row:l.row,frente:l.frente,un:l.ci?antiga.itens[l.ci-1].un:'',dimC:l.dimC,k:l.k,v:c.v,x:c.x,quando:g.quando});
+  }
+  return r;
+}
+// escolhas: {id:'c' celular | 'p' planilha}. Devolve as marcações a regravar e as que saem.
+function aplicar(c,nova,marcas,escolhas){
+  const r={por:[],tirar:[...c.iguais]};
+  for(const d of c.decidir){
+    const e=escolhas[d.id];
+    if(e==='c')r.por.push({...marcas[d.id],sigE:nova.mapa.get(d.id).sigE,pend:true});
+    else if(e==='p')r.tirar.push(d.id);
+    else throw new Error('Ainda há linhas para decidir.');
+  }
+  r.tirar.push(...c.refazer.map(x=>x.id));
+  return r;
+}
+// linha marcada de novo já foi refeita e sai da lista
+const juntarRefazer=(velhas,marcas,novas)=>[...(velhas||[]).filter(x=>!marcas[x.id]&&!novas.some(n=>n.id===x.id)),...novas];
 const limpo=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-|-$/g,'');
 function nomeFoto(med,f,existentes){
   let fr='';for(const p of limpo(f.frente).split('-')){if((fr+'-'+p).length>31&&fr)break;fr+=(fr?'-':'')+p}
@@ -302,11 +352,11 @@ const anotar=(f,ms,tam)=>({...f,anot:ms.length?ms:null,tamA:tam,va:f.envA?(f.va|
 function medida(t,un){const v=num(t);if(!v||v<=0)return null;return v.toLocaleString('pt-BR',{minimumFractionDigits:un==='m'?2:0,maximumFractionDigits:un==='m'?4:2,useGrouping:false})+' '+un}
 const legendaPadrao=(fr,d)=>limpo(d).startsWith(limpo(fr))?d.replace(' - ',' – '):fr+' – '+d;
 const agora=()=>{const d=new Date(),z=x=>String(x).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'T'+z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds())};
-return {lerBase,aproveitar,Medicao,num,fmtQ,fmtPct,agora,nomeFoto,lotes,legendas,legendaPadrao,dataBr,temAnot,nomeAnot,nomeRel,envios,anotar,medida};
+return {lerBase,retrato,comparar,aplicar,juntarRefazer,Medicao,num,fmtQ,fmtPct,agora,nomeFoto,lotes,legendas,legendaPadrao,dataBr,temAnot,nomeAnot,nomeRel,envios,anotar,medida};
 })();
 </script>
 <script>
-const VERSAO='1.2';
+const VERSAO='1.3';
 const $=s=>document.querySelector(s),{fmtQ,fmtPct,num,dataBr:dt,temAnot,nomeRel}=Nucleo;
 const h=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* ---------- guardar no aparelho ---------- */
@@ -317,7 +367,7 @@ const abrirBd=()=>new Promise((ok,er)=>{const r=indexedDB.open('medicao',2);r.on
 const tx=(modo,f)=>new Promise((ok,er)=>{const t=bd.transaction(['bases','marcas','fotos','imagens'],modo);let v;t.oncomplete=()=>ok(v&&'result'in v?v.result:undefined);t.onerror=t.onabort=()=>er(t.error);v=f(t.objectStore('bases'),t.objectStore('marcas'),t.objectStore('fotos'),t.objectStore('imagens'))});
 const faixa=k=>IDBKeyRange.bound(k+'|',k+'|\uffff');
 const chaveMarca=(k,id)=>k+'|'+id;
-let med=null,chave='',falhou=false,fotos=[];
+let med=null,chave='',falhou=false,fotos=[],refazer=[];
 function gravarMarca(id,g){const k=chave;return tx('readwrite',(b,m)=>g?m.put(g,chaveMarca(k,id)):m.delete(chaveMarca(k,id))).catch(()=>{if(!falhou){falhou=true;aviso('Não consegui guardar','O celular recusou guardar a última marcação. Libere espaço e envie as marcações agora, antes de fechar a página.')}})}
 let abrindo=null;
 function abrirObra(k){
@@ -329,7 +379,7 @@ async function lerObra(k){
   const txt=await tx('readonly',b=>b.get(k));if(!txt)return false;
   const ls=await tx('readonly',(b,m)=>m.getAll(faixa(k))),fs=await tx('readonly',(b,m,f)=>f.getAll(faixa(k)));
   if(abrindo&&abrindo.k!==k)return false;
-  chave=k;med=new Nucleo.Medicao(Nucleo.lerBase(txt.texto),Object.fromEntries(ls.map(g=>[g.id,g])),gravarMarca);fotos=fs;filtro='t';busca='';return true;
+  chave=k;med=new Nucleo.Medicao(Nucleo.lerBase(txt.texto),Object.fromEntries(ls.map(g=>[g.id,g])),gravarMarca);fotos=fs;refazer=txt.refazer||[];filtro='t';busca='';return true;
 }
 /* ---------- avisos ---------- */
 let tt;function toast(s){$('#toast').textContent=s;clearTimeout(tt);tt=setTimeout(()=>$('#toast').textContent='',4500)}
@@ -369,7 +419,8 @@ function cartaoContrato(){
 }
 function telaObra(){
   const b=med.b,n=med.naoEnviadas()+fotos.filter(f=>!f.env).length;topo(b.escola||'Obra '+b.codesc,b.codesc+' · '+b.med+'ª medição · base de '+dt(b.geradoEm).slice(0,10),volta());
-  $('#tela').innerHTML=cartaoContrato()+'<input class="in" id="busca" type="search" placeholder="Buscar código, serviço ou ambiente" aria-label="Buscar" value="'+h(busca)+'"><div id="lista"></div>';
+  const nr=porRefazer().length;
+  $('#tela').innerHTML=(nr?'<button class="card av f" data-a="refazer"><span><span class="nm">'+nr+' linha'+(nr>1?'s':'')+' para refazer</span><span class="sm" style="display:block">A planilha mudou nessas linhas. Toque para ver o que estava marcado.</span></span><span aria-hidden="true">›</span></button>':'')+cartaoContrato()+'<input class="in" id="busca" type="search" placeholder="Buscar código, serviço ou ambiente" aria-label="Buscar" value="'+h(busca)+'"><div id="lista"></div>';
   listaObra();pe('<button class="bt" data-a="enviar">Enviar para a planilha'+(n?' ('+n+')':'')+'</button>');
 }
 const semAcento=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
@@ -630,8 +681,52 @@ function telaEnviar(){
    '<div class="sm">Nada é apagado do celular ao enviar. Não abra o arquivo de marcações no Excel: no controle, use o botão TRAZER DO CELULAR.</div>';
   pe('');prepararLote();
 }
+/* ---------- atualizar a base ---------- */
+let atu=null;   // base nova à espera de confirmação: {k,b,txt,velha,marcas,refazer,c,esc,nf}
+const porRefazer=()=>refazer.filter(x=>!med.marcas[x.id]);
+const falta=()=>atu.c.decidir.filter(d=>!atu.esc[d.id]).length;
+function telaAtualizar(){
+  const {b,velha,c,nf}=atu,n=c.decidir.length,q=falta();
+  topo('Atualizar a base',b.codesc+' · '+b.med+'ª medição',volta());
+  const l=(t,x,v,a)=>'<div class="card f'+(a&&v?' av':'')+'"><div><div class="nm">'+t+'</div><div class="sm">'+x+'</div></div><div class="gr">'+v+'</div></div>';
+  $('#tela').innerHTML='<div class="sm" style="margin:0 0 10px">No celular: base de '+dt(velha.geradoEm)+'<br>Nova: base de <b>'+dt(b.geradoEm)+'</b><br>Nada muda até você tocar em Atualizar.</div>'+
+    l('Atualizadas pela planilha','Linhas que mudaram e você não marcou no celular',c.livres.length)+l('Marcações mantidas','A planilha não mudou nessas linhas',c.mantidas.length)+
+    l('Já estão na planilha','Iguais dos dois lados',c.iguais.length)+l('Para decidir',n&&!q?'Todas escolhidas':'Celular e planilha estão diferentes',n,1)+l('Para refazer','O contratado mudou, a linha saiu ou foi bloqueada',c.refazer.length,1)+
+    l('Fotos','Ficam todas, com legenda e anotação',nf)+
+    '<button class="bt bs vm" data-a="sozero">Descartar o celular e usar só a planilha</button>';
+  pe('<button class="bt bs" data-a="volta">Cancelar</button>'+(q?'<button class="bt" data-a="decidir">Decidir '+(q>1?'as '+q:'1 linha')+' ›</button>':'<button class="bt" data-a="atualizar">Atualizar</button>'));
+}
+function telaDecidir(){
+  const {b,c,esc}=atu,n=c.decidir.length,q=falta();
+  topo('Para decidir',(n-q)+' de '+n+' escolhida'+(n>1?'s':''),'#/atualizar');
+  const op=(d,e,t,r,x)=>'<button class="bt bs op" data-a="escolher" data-id="'+d.id+'" data-e="'+e+'" aria-pressed="'+(esc[d.id]===e)+'"><small>'+t+'</small><b>'+h(r.v)+'</b>'+(r.x?'<span>'+h(r.x)+'</span>':'')+'<small>'+x+'</small></button>';
+  $('#tela').innerHTML='<div class="row"><button class="bt bs" data-a="todas" data-e="c">Todas: celular</button><button class="bt bs" data-a="todas" data-e="p">Todas: planilha</button></div>'+
+    (c.decidir.some(d=>d.env)?'<div class="card br sm">Enviou do celular e ainda não usou TRAZER DO CELULAR no Excel? Então escolha Celular nas linhas "já enviada".</div>':'')+
+    c.decidir.map(d=>{const l=b.mapa.get(d.id),un=l.ci?b.itens[l.ci-1].un:'';return '<div class="card"><div class="nm">'+h(l.desc)+'</div><div class="sm">'+h(l.frente)+'<br>'+h(l.cod)+' · linha '+l.row+' · '+fmtQ(l.k)+' '+h(un)+'</div><div class="row ops">'+op(d,'c','No celular',d.cel,dt(d.quando).slice(0,5)+dt(d.quando).slice(10)+(d.env?' · já enviada':''))+op(d,'p','Na planilha',d.plan,'base nova')+'</div></div>'}).join('');
+  pe('<button class="bt bs" data-a="volta">Voltar</button>'+(q?'<button class="bt" disabled>Falta'+(q>1?'m':'')+' '+q+'</button>':'<button class="bt" data-a="atualizar">Atualizar</button>'));
+}
+function telaRefazer(){
+  const ls=porRefazer();topo('Para refazer',ls.length+' linha'+(ls.length===1?'':'s')+' · '+med.b.med+'ª medição',volta('o',chave));
+  const q=(d,k,un)=>h(dims(d)+(dims(d)?' = ':''))+'<b>'+fmtQ(k)+' '+h(un)+'</b>';
+  $('#tela').innerHTML=(ls.length?'<div class="sm" style="margin:0 0 10px">Estas marcações não foram aplicadas. Abra a linha e marque de novo, ou dispense. A linha sai da lista quando for marcada.</div>':'<div class="card br">Nenhuma linha para refazer.</div>')+
+    ls.map(x=>{const l=med.l(x.id),nf=fotosDe(x.id).length,p=l&&Nucleo.retrato(med,x.id);
+      return '<div class="card av"><div class="nm">'+h(x.desc)+'</div><div class="sm">'+h(x.frente)+'<br>'+h(x.cod)+' · linha '+(l?l.row:x.row)+'</div><div class="sm" style="margin-top:8px"><b>'+h(x.motivo)+'</b><br>Contratado antes: '+q(x.dimC,x.k,x.un)+(l?'<br>Contratado agora: '+q(l.dimC,l.k,l.ci?med.b.itens[l.ci-1].un:''):'')+'</div>'+
+        '<div class="sm" style="margin-top:8px">Você tinha marcado: <b>'+h(x.v)+'</b>'+(x.x?'<br>'+h(x.x):'')+(p?'<br>Na planilha agora: <b>'+h(p.v)+'</b>'+(p.x?' · '+h(p.x):''):'')+(nf?'<br>'+nf+' foto'+(nf>1?'s':'')+(l?' (na linha)':' (continua'+(nf>1?'m':'')+' no envio)'):'')+'</div>'+
+        '<div class="row" style="margin:10px 0 0"><button class="bt bs" data-a="dispensar" data-id="'+x.id+'">Dispensar</button>'+(l?'<button class="bt" data-a="linha" data-id="'+x.id+'">Abrir a linha</button>':'')+'</div></div>'}).join('');
+  pe('<button class="bt" data-a="volta">Ir para a obra</button>');
+}
+// grava a base, as marcações e a lista de refazer de uma vez só
+async function gravarBase(a,por,tirar,lista){
+  const {k,b,txt}=a;
+  try{await tx('readwrite',(x,m)=>{tirar.forEach(i=>m.delete(chaveMarca(k,i)));por.forEach(g=>m.put(g,chaveMarca(k,g.id)));return x.put({texto:txt,codesc:b.codesc,escola:b.escola,med:b.med,geradoEm:b.geradoEm,refazer:lista},k)})}
+  catch(e){aviso('Não consegui guardar','O celular recusou guardar a base. Verifique o espaço livre. Nada foi alterado.');return false}
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  med=null;atu=null;return true;
+}
 async function desenhar(){
   const r=rota(),v=++vez;
+  if(r[0]==='atualizar'){if(!atu)return location.replace('#/');return r[1]==='decidir'?telaDecidir():telaAtualizar()}
+  atu=null;   // saiu da comparação: nada foi gravado
   if(r[0]!=='o')return telaObras();
   const ok=await abrirObra(r[1]);if(v!==vez)return;
   if(!ok){location.replace('#/');return}
@@ -639,28 +734,27 @@ async function desenhar(){
   else if(r[2]==='s'&&med.b.frentes[+r[3]]?.serv[+r[4]])telaServ(+r[3],+r[4]);
   else if(r[2]==='l'&&med.l(+r[3]))telaLinha(+r[3]);
   else if(r[2]==='enviar')telaEnviar();
+  else if(r[2]==='refazer')telaRefazer();
   else telaObra();
 }
 // versão nova chegou: recarrega, mas nunca no meio de uma janela ou anotação
-const recarregar=()=>document.querySelector('dialog[open]')?setTimeout(recarregar,2000):location.reload();
+const recarregar=()=>document.querySelector('dialog[open]')||atu?setTimeout(recarregar,2000):location.reload();
 const rol={};let ultima='';
 async function navegar(){const n=location.hash;if(ultima)rol[ultima]=scrollY;ultima=n;await desenhar();scrollTo(0,/\/l\//.test(n)?0:rol[n]||0)}
 /* ---------- ações ---------- */
 async function carregar(arq){
   let txt,b;
   try{txt=await arq.text();b=Nucleo.lerBase(txt)}catch(e){return aviso('Não deu para carregar',e.message||'Não consegui ler o arquivo.')}
-  const k=b.codesc+'_'+b.med,antes=await tx('readonly',(x,m)=>m.getAll(faixa(k)));let fica=[];
-  if(antes.length){
-    const r=Nucleo.aproveitar(b,Object.fromEntries(antes.map(g=>[g.id,g]))),n=antes.filter(g=>g.pend).length,q=Object.keys(r.marcas).length;
-    const v=await escolha('Esta medição já está no celular','Há '+antes.length+' linha(s) marcada(s), '+n+' ainda não enviada(s).'+(r.perdidas?'\n'+r.perdidas+' linha(s) mudaram na planilha e perdem a marcação do celular.':''),[{t:'Manter as '+q+' marcações',v:'m',c:' '},{t:'Começar do zero (as fotos ficam)',v:'z'},{t:'Cancelar',v:null}]);
-    if(!v)return;
-    if(v==='m')fica=Object.values(r.marcas);
-    else if(n&&!await confirma('Apagar marcações?',n+' marcação(ões) ainda não enviada(s) serão apagadas deste celular.','Apagar e começar do zero'))return;
-  }
-  try{await tx('readwrite',(x,m)=>{m.delete(faixa(k));fica.forEach(g=>m.put(g,chaveMarca(k,g.id)));return x.put({texto:txt,codesc:b.codesc,escola:b.escola,med:b.med,geradoEm:b.geradoEm},k)})}
-  catch(e){return aviso('Não consegui guardar','O celular recusou guardar a base. Verifique o espaço livre. Nada foi alterado.')}
-  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-  med=null;toast('Base carregada: '+b.linhas.length+' linhas.');if(rota()[1]===k)desenhar();else ir('o',k);
+  const k=b.codesc+'_'+b.med,g=await tx('readonly',x=>x.get(k)),nova={k,b,txt};
+  const pronta=async()=>{if(!await gravarBase(nova,[],[],g&&g.refazer||[]))return;toast('Base carregada: '+b.linhas.length+' linhas.');ir('o',k)};
+  if(!g)return pronta();
+  const velha=Nucleo.lerBase(g.texto);
+  if(velha.id===b.id){toast('Esta base já está no celular. Nada mudou.');return ir('o',k)}
+  if(b.geradoEm<velha.geradoEm&&!await escolha('Base mais antiga','O celular já tem uma base mais nova.\nNo celular: '+dt(velha.geradoEm)+'\nArquivo escolhido: '+dt(b.geradoEm),[{t:'Cancelar',v:null,c:' '},{t:'Usar a mais antiga mesmo assim',v:1}]))return;
+  const ls=await tx('readonly',(x,m)=>m.getAll(faixa(k))),nf=await tx('readonly',(x,m,f)=>f.count(faixa(k)));
+  if(!ls.length)return pronta();
+  const marcas=Object.fromEntries(ls.map(m=>[m.id,m]));
+  atu={...nova,velha,marcas,refazer:g.refazer||[],nf,c:Nucleo.comparar(velha,b,marcas),esc:{}};ir('atualizar');
 }
 function arquivo(){const q=Nucleo.agora(),n='MEDICAO_'+med.b.codesc+'_MED'+String(med.b.med).padStart(2,'0')+'_'+q.slice(0,16).replace('T','_').replace(':','')+'.csv';return new File([med.exportar(q)],n,{type:'text/csv'})}
 function baixar(f){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
@@ -678,6 +772,17 @@ const A={
   obra(d){ir('o',d.k)},
   async apagar(d){if(await confirma('Tirar do celular?',(+d.n?d.n+' marcação(ões) ainda NÃO enviada(s) serão perdidas.\n':'')+(+d.nf?d.nf+' foto(s) ainda NÃO enviada(s) serão perdidas.\n':'')+'A obra sai só deste celular. A planilha não muda.','Tirar do celular')){await tx('readwrite',(b,m,f,g)=>{for(const x of [m,f,g])x.delete(faixa(d.k));return b.delete(d.k)});if(chave===d.k)med=null;telaObras()}},
   enviar(){ir('o',chave,'enviar')},
+  refazer(){ir('o',chave,'refazer')},
+  decidir(){ir('atualizar','decidir')},
+  escolher(d){atu.esc[d.id]=d.e;const y=scrollY;telaDecidir();scrollTo(0,y)},
+  todas(d){atu.c.decidir.forEach(x=>atu.esc[x.id]=d.e);telaDecidir()},
+  async atualizar(){const a=atu;if(!a||a.indo)return;a.indo=true;const r=Nucleo.aplicar(a.c,a.b,a.marcas,a.esc),l=Nucleo.juntarRefazer(a.refazer,a.marcas,a.c.refazer);
+    if(!await gravarBase(a,r.por,r.tirar,l)){a.indo=false;return}toast('Base atualizada.');location.replace(l.length?volta('o',a.k,'refazer'):volta('o',a.k))},
+  async sozero(){const a=atu,n=Object.keys(a.marcas).length,p=Object.values(a.marcas).filter(g=>g.pend).length;
+    if(!await confirma('Usar só a planilha?',n+' marcação(ões) deste celular serão apagadas'+(p?', '+p+' ainda NÃO enviada(s)':'')+(a.refazer.length?', e a lista de refazer':'')+'. As fotos ficam.','Apagar e usar a planilha'))return;
+    if(await gravarBase(a,[],Object.keys(a.marcas),[])){toast('Base atualizada só com a planilha.');location.replace(volta('o',a.k))}},
+  async dispensar(d){const id=+d.id;if(!await confirma('Dispensar esta linha?','A anotação do que estava marcado será apagada. As fotos ficam.','Dispensar'))return;
+    const l=refazer.filter(x=>x.id!==id),k=chave;await tx('readwrite',b=>{const r=b.get(k);r.onsuccess=()=>b.put({...r.result,refazer:l},k)});refazer=l;telaRefazer()},
   frente(d){ir('o',chave,'f',d.i)},
   serv(d){filtro='t';const u=volta('o',chave,'s',d.f,d.i);d.t?location.replace(u):location.hash=u},
   linha(d){const u=volta('o',chave,'l',d.id);d.t?location.replace(u):location.hash=u},
